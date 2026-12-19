@@ -1,55 +1,53 @@
 # Арт
 
 ## Стиль
-Хай-бит пиксель-арт с ручной покраской, изометрия 3/4, уютная осень.
-Палитра: бордовый #b3263a, фиолетовый #6b2a86, бирюзовый #1f7f7a, охра #d98a2b; трава #6fa646–#7db552; вода #2f8fb3; тёмный контур #22150e.
+Low poly с плоской заливкой граней, изометрия 3/4, уютная осень. Похоже на маленькую игрушечную диораму: крупные грани, простые формы, мало деталей.
+Палитра: бордовый #b3263a, фиолетовый #6b2a86, бирюзовый #1f7f7a, охра #d98a2b, тёмно-синий (штаны, тени, металл); трава #6fa646–#7db552; вода #2f8fb3.
 Интерфейс: тёмное дерево #3d2b1f с золотой рамкой #c9a15c, текст #f3e6c8.
 
-Референсы: `art/source/scene.png` (деревня и река), `art/source/town.png` (площадь).
+Референсы: `art/source/colonist.png` (колонист), `art/source/diorama.png` (причал, дом, дерево, вода).
+Старые пиксельные референсы лежат в `art/source/old/`, в промптах больше не используются.
 
-## Правила для спрайтов
-- Персонаж на экране ~60–80 px в высоту. Детали мельче 2–3 px читаются как шум.
-- Генерировать на однотонном фоне, по одному объекту, иначе не вырезать.
-- Обработка: вырезать фон → уменьшить до целевого размера → урезать палитру до 16–24 цветов без дизеринга → почистить в Aseprite.
-- Тайлы земли, дорог и стен лучше рисовать или чистить вручную: Midjourney плохо держит стыки.
-- В игре сглаживание выключено (пиксели чёткие).
+## Правила упрощения
+- Крупные плоские грани и большие пятна цвета. Каждый объект читается по силуэту на 48–64 px.
+- Мало деталей: никаких текстур досок, брусчатки, кирпичей, мелких камешков.
+- Без торчащей травы-«палочек»: при движении камеры она мерцает.
+- Земля и вода — ровный цвет с лёгкими гранями, без рисунка.
+- Мир сплошной, без краёв-«островов». Диорама с обрывом — только образец стиля.
+- Один объект на картинке, однотонный фон, без теней на земле, иначе не вырезать.
 
-Готовые спрайты: `art/sprites/knight.png` (70 px), `art/sprites/house.png` (на 3×3 тайла).
+## Размеры
+- Персонаж на экране ~60–80 px в высоту.
+- Дом на 3×3 тайла, тайл земли — ромб 2:1.
+- Иконка предмета 32×32.
+
+## Персонаж из частей (скелетная анимация)
+Персонаж собирается из отдельных картинок-частей, программа двигает их как куклу (Spine или бесплатный DragonBones, оба работают с Phaser).
+
+Базовое тело (одно для всех): голова, торс, таз; плечо, предплечье, кисть (×2); бедро, голень, стопа (×2).
+
+Слои снаряжения поверх, по слотам из `docs/gdd.md`:
+- голова: капюшон, шлем, шапка;
+- тело: туника, кольчуга, латы; плащ отдельным слоем;
+- ноги: штаны, поножи; обувь: сапоги;
+- руки: оружие в правой, щит в левой.
+
+Ходьба и удар анимируются один раз на базовом теле. Смена брони — подмена картинки на той же кости.
+Ракурсы на старте: спереди, сбоку, сзади (бок зеркалится).
+
+Midjourney делает листы частей неточно: это образец, а резать и подгонять части лучше вручную (Photopea, Krita или прямо в Spine).
+
+## Обработка
+Вырезать фон → уменьшить до целевого размера → проверить, что силуэт читается → при необходимости убрать мелкие детали в редакторе.
+Тайлы земли, дорог и стен лучше рисовать или чистить вручную: Midjourney плохо держит стыки.
 
 ## Промпты Midjourney
-Для единого стиля добавлять в конец: `--sref <ссылки на art/source> --sw 100`.
+Все готовые промпты — в `docs/art-prompts.md`. В каждом уже стоит `--sref` на два референса и упрощающий `--no`-список.
 
-Шаблон персонажа:
+Основа персонажа (этим промптом сделан `colonist.png`):
 ```
-64x64 pixel art game sprite of [персонаж], isometric 3/4 view, simple chunky shapes, low detail, limited 16-color palette, flat shading, bold dark outline, readable silhouette, zoomed out, small character centered, plain flat background --ar 1:1 --v 7 --raw --stylize 50 --no 3d render, realistic, intricate details, texture, scenery
-```
-
-Один и тот же герой в разных ракурсах:
-```
-same character, character turnaround sheet, front, side, back views, idle, walking, attacking poses, hi-bit pixel art, plain neutral background --ar 16:9 --v 7 --oref <url> --ow 100
+a young colonist settler, simple game character, burgundy hood, teal scarf, short burgundy cloak to the waist, ochre tunic, dark trousers, brown boots, holding an iron hatchet in one hand, full body, standing idle, isometric 3/4 view, low poly flat-shaded stylized game art, large flat color blocks, simple clean shapes, minimal details, readable silhouette at small size, palette of burgundy, teal, ochre and dark navy, cozy autumn fantasy, plain flat solid white background --ar 2:3 --v 7 --raw --stylize 50 --no backpack, satchel, bag, straps, belts, bandages, ornaments, torn edges, long cloak, scenery, ground, shadow, text, realistic, photo
 ```
 
-Монстры (линейка):
-```
-bestiary sheet of cute low-level monsters: purple jelly slime, angry mushroom creature with red cap, giant fluffy rat, little goblin with rusty spoon, isometric 3/4 view, pixel art, limited palette, bold outline, lineup, plain neutral background --ar 16:9 --v 7 --raw --stylize 50
-```
-
-Дерево (по одному):
-```
-single isometric pixel art tree, round fluffy crimson autumn canopy, short brown trunk, bold dark outline, limited 16-color palette, centered, plain flat white background --ar 1:1 --v 7 --raw --stylize 50 --no scenery, grass, other trees
-```
-
-Дом:
-```
-single isometric pixel art cottage, red tiled roof, half-timbered walls, stone base, door on the right side, chimney, bold dark outline, limited palette, centered, plain flat white background --ar 1:1 --v 7 --raw --stylize 75 --no scenery, trees, grass
-```
-
-Очаг (ключевой объект поселения):
-```
-isometric pixel art village hearth, big stone fire pit with warm glowing embers, wooden logs stacked around, cozy autumn, bold dark outline, limited palette, centered, plain flat background --ar 1:1 --v 7 --raw --stylize 75
-```
-
-Ледяные твари Хлада:
-```
-cute frost monsters lineup: icy slime with snowflake eyes, frost wolf made of snow, small ice golem, isometric 3/4 view, pixel art, pale blue and white palette, bold dark outline, plain neutral background --ar 16:9 --v 7 --raw --stylize 50
-```
+## Готовые спрайты в игре
+`art/sprites/knight.png` (70 px), `art/sprites/house.png` (на 3×3 тайла) и листья — пока в старом пиксельном стиле, заменим по мере готовности нового арта.
