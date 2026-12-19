@@ -9,7 +9,9 @@
     "result": "wooden_shield",
     "fail_loss": {
       "logs": 3
-    }
+    },
+    "msg_success": "Вы мастерите деревянный щит и берёте его в руку.",
+    "msg_fail": "Щит треснул."
   },
   {
     "id": "potion_heal",
@@ -21,6 +23,8 @@
     "result": "potion_heal",
     "fail_loss": {
       "gel": 1
-    }
+    },
+    "msg_success": "Вы варите зелье лечения.",
+    "msg_fail": "Зелье свернулось."
   }
 ]

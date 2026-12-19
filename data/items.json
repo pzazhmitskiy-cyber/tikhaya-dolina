@@ -3,20 +3,35 @@
     "id": "logs",
     "name": "Брёвна",
     "type": "resource",
-    "npc_price": 1
+    "npc_price": 1,
+    "forms": [
+      "бревно",
+      "бревна",
+      "брёвен"
+    ]
   },
   {
     "id": "gel",
     "name": "Слизь",
     "type": "resource",
-    "npc_price": 2
+    "npc_price": 2,
+    "forms": [
+      "слизь",
+      "слизи",
+      "слизи"
+    ]
   },
   {
     "id": "potion_heal",
     "name": "Зелье лечения",
     "type": "consumable",
     "heal": 25,
-    "npc_price": 8
+    "npc_price": 8,
+    "forms": [
+      "зелье лечения",
+      "зелья лечения",
+      "зелий лечения"
+    ]
   },
   {
     "id": "short_sword",
