@@ -1,0 +1,26 @@
+[
+  {
+    "id": "wooden_shield",
+    "skill": "carp",
+    "difficulty": 20,
+    "needs": {
+      "logs": 6
+    },
+    "result": "wooden_shield",
+    "fail_loss": {
+      "logs": 3
+    }
+  },
+  {
+    "id": "potion_heal",
+    "skill": "alch",
+    "difficulty": 15,
+    "needs": {
+      "gel": 2
+    },
+    "result": "potion_heal",
+    "fail_loss": {
+      "gel": 1
+    }
+  }
+]

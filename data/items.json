@@ -1,0 +1,41 @@
+[
+  {
+    "id": "logs",
+    "name": "Брёвна",
+    "type": "resource",
+    "npc_price": 1
+  },
+  {
+    "id": "gel",
+    "name": "Слизь",
+    "type": "resource",
+    "npc_price": 2
+  },
+  {
+    "id": "potion_heal",
+    "name": "Зелье лечения",
+    "type": "consumable",
+    "heal": 25,
+    "npc_price": 8
+  },
+  {
+    "id": "short_sword",
+    "name": "Короткий меч",
+    "type": "weapon",
+    "dmg": [
+      3,
+      6
+    ],
+    "durability": 50,
+    "npc_price": 15
+  },
+  {
+    "id": "wooden_shield",
+    "name": "Деревянный щит",
+    "type": "shield",
+    "block": 0.2,
+    "armor": 1,
+    "durability": 40,
+    "npc_price": 8
+  }
+]

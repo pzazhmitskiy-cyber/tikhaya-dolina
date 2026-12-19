@@ -1,0 +1,44 @@
+[
+  {
+    "id": "sword",
+    "name": "Мечник",
+    "start": 30,
+    "stat": "str"
+  },
+  {
+    "id": "archery",
+    "name": "Лучник",
+    "start": 0,
+    "stat": "dex"
+  },
+  {
+    "id": "lumber",
+    "name": "Рубка леса",
+    "start": 10,
+    "stat": "str"
+  },
+  {
+    "id": "mining",
+    "name": "Шахтёрство",
+    "start": 0,
+    "stat": "str"
+  },
+  {
+    "id": "smith",
+    "name": "Кузнечное дело",
+    "start": 0,
+    "stat": "str"
+  },
+  {
+    "id": "carp",
+    "name": "Плотничество",
+    "start": 5,
+    "stat": "dex"
+  },
+  {
+    "id": "alch",
+    "name": "Алхимия",
+    "start": 5,
+    "stat": "int"
+  }
+]
