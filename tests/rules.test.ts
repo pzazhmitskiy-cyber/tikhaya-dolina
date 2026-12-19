@@ -410,7 +410,7 @@ describe('бой', () => {
     g.player.hp = 1;
     r.value = 0.5;
     run(g, 3);
-    expect(g.player.hp).toBe(1 + g.item('potion_heal_greater').heal!);
+    expect(g.player.hp).toBe(g.player.maxHp);
     expect([g.player.x, g.player.y]).toEqual(M.start);
     expect(g.inv.logs).toBe(3);
     expect(logs(g).some((t) => t.includes('Половина брёвен потеряна.'))).toBe(true);
