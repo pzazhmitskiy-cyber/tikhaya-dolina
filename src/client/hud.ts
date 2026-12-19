@@ -13,7 +13,7 @@ export class Hud {
 
   constructor(private game: Game) {
     const craft = $('craft');
-    for (const r of game.data.recipes) {
+    for (const r of game.availableRecipes()) {
       const res = game.item(r.result);
       const needs = Object.entries(r.needs)
         .map(([id, n]) => {
@@ -89,7 +89,10 @@ export class Hud {
     const lower = (id: string | null) => (id ? g.item(id).name.toLowerCase() : 'нет');
     $('char').replaceChildren(row('Золото', g.gold), row('Оружие', lower(g.equip.weapon)), row('Щит', lower(g.equip.shield)));
 
-    const bag = g.data.items.filter((it) => it.type === 'resource' || it.type === 'consumable');
+    const got = g.obtainableItems();
+    const bag = g.data.items.filter(
+      (it) => (it.type === 'resource' || it.type === 'consumable') && (got.has(it.id) || (g.inv[it.id] ?? 0) > 0),
+    );
     $('bag').replaceChildren(
       ...bag.map((it) => {
         // «Зелья лечения» во множественном числе, как в прототипе.
