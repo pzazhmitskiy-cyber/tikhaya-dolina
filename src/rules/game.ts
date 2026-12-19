@@ -1,6 +1,7 @@
 import type { GameData, ItemDef, MobDef, RecipeDef, Area } from './types';
 import { cheb, randInt, type Rng } from './random';
-import { generateWorld, isFree, inBounds, type World, type Tree } from './world';
+import { buildWorld, isFree, inBounds, type World, type Tree } from './world';
+import { regionAt } from './tiled';
 import { findPath, type Step } from './path';
 import { tryGain } from './skills';
 import { chopChance, craftChance, damageBonus, hitChance } from './formulas';
@@ -64,6 +65,8 @@ export class Game {
   readonly skills: Record<string, number> = {};
   readonly inv: Record<string, number> = {};
   gold = 0;
+  /** Область карты, где сейчас герой («Первый Причал», «Золотой лес»…). */
+  region: string | null = null;
   readonly equip: { weapon: string; shield: string | null };
   target: Target = null;
 
@@ -82,16 +85,16 @@ export class Game {
     for (const [id, n] of Object.entries(data.balance.player.start_items)) this.inv[id] = (this.inv[id] ?? 0) + n;
     this.equip = { weapon: data.balance.player.weapon, shield: null };
 
-    this.world = generateWorld(data.world, data.balance, rng);
-    const [sx, sy] = data.world.player_spawn;
+    this.world = buildWorld(data.map, data.world, data.balance, rng);
+    const [sx, sy] = data.map.start;
     const hp = data.balance.player.hp;
     this.player = { x: sx, y: sy, path: [], face: 1, hp, maxHp: hp, cd: 0, repath: 0, regen: 0, moving: false };
 
     const mobDefs: Record<string, MobDef> = {};
     for (const m of data.mobs) mobDefs[m.id] = m;
-    for (const sp of data.world.spawns) {
+    for (const sp of data.map.spawns) {
       const def = mobDefs[sp.mob];
-      if (!def) throw new Error(`Нет монстра «${sp.mob}» в data/mobs.json`);
+      if (!def) throw new Error(`Зона «${sp.name}» на карте: нет монстра «${sp.mob}» в data/mobs.json`);
       for (let i = 0; i < sp.count; i++) {
         const m = { id: this.mobs.length, def, area: sp.area, face: 1 } as Mob;
         this.respawnMob(m);
@@ -132,8 +135,9 @@ export class Game {
   /** Идти на клетку. Возвращает true, если путь найден. */
   walkTo(tx: number, ty: number): boolean {
     if (!inBounds(this.world, tx, ty)) return false;
-    if (this.world.cells[ty][tx].obj === 'house') {
-      this.log('Ваш дом. Внутрь пока нельзя.', 'sys');
+    const obj = this.world.cells[ty][tx].obj;
+    if (obj?.kind === 'house') {
+      this.log(`${obj.name}. Внутрь пока нельзя.`, 'sys');
       return false;
     }
     if (!isFree(this.world, tx, ty)) return false;
@@ -233,12 +237,21 @@ export class Game {
 
   update(dt: number): void {
     this.updatePlayer(dt);
+    this.updateRegion();
     for (const m of this.mobs) this.updateMob(m, dt);
     for (const t of this.world.trees)
       if (t.logs <= 0) {
         t.regrow -= dt;
         if (t.regrow <= 0) t.logs = t.max;
       }
+  }
+
+  /** Вошли в новую область карты — пишем её название в журнал. */
+  private updateRegion(): void {
+    const r = regionAt(this.data.map, Math.round(this.player.x), Math.round(this.player.y));
+    if (r === this.region) return;
+    this.region = r;
+    if (r) this.log(`Вы входите: ${r}.`, 'sys');
   }
 
   private useSkill(id: string): void {
@@ -384,7 +397,7 @@ export class Game {
     });
     this.log(`Вы погибли... и очнулись у своего дома. ${lost.join(' ')}`, 'bad');
     p.hp = p.maxHp;
-    [p.x, p.y] = this.data.world.player_spawn;
+    [p.x, p.y] = this.data.map.start;
     p.path = [];
     this.target = null;
     for (const [id, share] of Object.entries(P.death_keep_share)) this.inv[id] = Math.floor((this.inv[id] ?? 0) * share);
@@ -398,17 +411,18 @@ export class Game {
     const a = m.area;
     const p = this.player;
     const minD = this.data.balance.mob_ai.spawn_min_distance;
+    const ok = (cx: number, cy: number) => isFree(this.world, cx, cy) && cheb(cx, cy, Math.round(p.x), Math.round(p.y)) > minD;
     let x = a.x[0];
     let y = a.y[0];
-    for (let i = 0; i < 300; i++) {
+    let found = false;
+    for (let i = 0; i < 300 && !found; i++) {
       const cx = randInt(this.rng, a.x[0], a.x[1]);
       const cy = randInt(this.rng, a.y[0], a.y[1]);
-      if (isFree(this.world, cx, cy) && cheb(cx, cy, Math.round(p.x), Math.round(p.y)) > minD) {
-        x = cx;
-        y = cy;
-        break;
-      }
+      if (ok(cx, cy)) [x, y, found] = [cx, cy, true];
     }
+    // Не повезло со случайными клетками (зона почти вся в лесу) — берём первую свободную.
+    for (let cy = a.y[0]; cy <= a.y[1] && !found; cy++)
+      for (let cx = a.x[0]; cx <= a.x[1] && !found; cx++) if (ok(cx, cy)) [x, y, found] = [cx, cy, true];
     Object.assign(m, { x, y, hp: m.def.hp, dead: false, aggro: false, path: [], cd: 0, repath: 0, respawn: 0, idle: this.rng() * 3 });
   }
 

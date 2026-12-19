@@ -1,3 +1,4 @@
+import type { MapDef } from './tiled';
 // Описания таблиц из data/*.json. Правила получают их параметром,
 // поэтому тот же код потом заработает на сервере.
 
@@ -101,12 +102,8 @@ export interface Area {
 }
 
 export interface WorldDef {
+  /** Влияет только на мелочи внешнего вида: оттенки травы, цвет цветов, размер крон. */
   seed: number;
-  size: number;
-  player_spawn: [number, number];
-  house: Area;
-  trees: { edge_chance: number; inner_chance: number; rock_chance: number; clear_radius: number };
-  spawns: { mob: string; count: number; area: Area }[];
 }
 
 export interface GameData {
@@ -116,4 +113,6 @@ export interface GameData {
   skills: SkillDef[];
   balance: Balance;
   world: WorldDef;
+  /** Карта долины из Tiled (data/maps/valley.tmj). */
+  map: MapDef;
 }

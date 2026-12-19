@@ -1,11 +1,3 @@
 {
-  "seed": 11,
-  "size": 32,
-  "player_spawn": [6, 11],
-  "house": { "x": [4, 6], "y": [6, 8] },
-  "trees": { "edge_chance": 0.85, "inner_chance": 0.12, "rock_chance": 0.025, "clear_radius": 3 },
-  "spawns": [
-    { "mob": "slime", "count": 6, "area": { "x": [7, 18], "y": [14, 28] } },
-    { "mob": "fire_slime", "count": 4, "area": { "x": [23, 29], "y": [3, 28] } }
-  ]
+  "seed": 11
 }
