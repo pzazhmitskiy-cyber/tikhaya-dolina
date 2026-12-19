@@ -73,9 +73,86 @@ describe('таблицы data/*.json согласованы', () => {
     for (const s of gameData.map.spawns) expect(mobs.has(s.mob)).toBe(true);
     for (const m of gameData.mobs) for (const id of Object.keys(m.loot)) expect(id === 'gold' || items.has(id)).toBe(true);
   });
-  it('навыки боя и рубки есть в skills.json', () => {
+  it('навыки боя и добычи есть в skills.json, добыча — в items.json', () => {
     expect(skills.has(B.combat.skill)).toBe(true);
-    expect(skills.has(B.lumber.skill)).toBe(true);
+    for (const g of [B.lumber, B.mining, B.herbalism]) {
+      expect(skills.has(g.skill)).toBe(true);
+      expect(items.has(g.item)).toBe(true);
+    }
+  });
+  it('ровно 8 навыков MVP, у каждого группа и характеристика', () => {
+    expect(gameData.skills.map((s) => s.name)).toEqual([
+      'Мечник',
+      'Защита',
+      'Горное дело',
+      'Рубка леса',
+      'Сбор трав',
+      'Кузнечное дело',
+      'Плотничество',
+      'Алхимия',
+    ]);
+    const byGroup = (g: string) => gameData.skills.filter((s) => s.group === g).map((s) => s.id);
+    expect(byGroup('combat')).toEqual(['sword', 'defense']);
+    expect(byGroup('gathering')).toEqual(['mining', 'lumber', 'herbalism']);
+    expect(byGroup('crafting')).toEqual(['smith', 'carp', 'alch']);
+    for (const s of gameData.skills) expect(Object.keys(B.stats.names)).toContain(s.stat);
+  });
+  it('характеристики привязаны к навыкам как в GDD', () => {
+    const stat = Object.fromEntries(gameData.skills.map((s) => [s.id, s.stat]));
+    for (const id of ['sword', 'defense', 'lumber', 'mining', 'smith']) expect(stat[id]).toBe('str');
+    expect(stat.carp).toBe('dex');
+    expect(stat.alch).toBe('int');
+    expect(stat.herbalism).toBe('int');
+  });
+  it('у каждого предмета есть вес, у надеваемых — слот, у инструментов — навык добычи', () => {
+    for (const it of gameData.items) {
+      expect(it.weight).toBeGreaterThan(0);
+      if (['weapon', 'tool', 'shield', 'armor'].includes(it.type)) expect(it.slot).toBeTruthy();
+      if (it.type === 'tool') expect(skills.has(it.gather!)).toBe(true);
+    }
+  });
+  it('у каждого навыка производства есть рецепты', () => {
+    for (const s of gameData.skills.filter((s) => s.group === 'crafting'))
+      expect(gameData.recipes.some((r) => r.skill === s.id)).toBe(true);
+  });
+  it('id рецептов не повторяются', () => {
+    const ids = gameData.recipes.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('цепочки крафта', () => {
+  it('руда → слиток → кирка', () => {
+    const { g } = newGame(0);
+    g.inv.iron_ore = 6;
+    g.inv.boards = 1;
+    for (let i = 0; i < 3; i++) g.craft('iron_ingot');
+    expect(g.inv.iron_ore).toBe(0);
+    expect(g.inv.iron_ingot).toBe(3);
+    g.craft('pickaxe');
+    expect(g.inv.pickaxe).toBe(1);
+    expect(g.equip.weapon).toBe('short_sword'); // кирку не берём в руку вместо меча
+  });
+  it('длинный меч сразу в руку, окованный щит — на левую', () => {
+    const { g } = newGame(0);
+    g.inv.iron_ingot = 8;
+    g.inv.boards = 5;
+    g.craft('long_sword');
+    expect(g.equip.weapon).toBe('long_sword');
+    g.craft('banded_shield');
+    expect(g.equip.shield).toBe('banded_shield');
+  });
+  it('травы → большое зелье лечения', () => {
+    const { g } = newGame(0);
+    g.inv.bloodwort = 3;
+    g.inv.gel = 1;
+    g.craft('potion_heal_greater');
+    expect(g.inv.potion_heal_greater).toBe(1);
+  });
+  it('в панели только рецепты, материалы для которых уже можно добыть', () => {
+    const { g } = newGame(0);
+    expect(g.availableRecipes().map((r) => r.id)).toEqual(['boards', 'wooden_shield', 'potion_heal']);
+    expect(g.obtainableItems().has('iron_ore')).toBe(false);
   });
 });
 
@@ -342,24 +419,32 @@ describe('бой', () => {
 });
 
 describe('ремесло', () => {
+  it('брёвна пилятся на доски: из 2 брёвен 3 доски', () => {
+    const { g } = newGame(0);
+    g.inv.logs = 4;
+    g.craft('boards');
+    expect(g.inv.logs).toBe(2);
+    expect(g.inv.boards).toBe(3);
+    expect(logs(g)).toContain('Вы распиливаете брёвна на доски.');
+  });
   it('щит: успех экипирует, второй продаётся торговцу', () => {
     const { g } = newGame(0);
-    g.inv.logs = 12;
+    g.inv.boards = 10;
     g.craft('wooden_shield');
     expect(g.equip.shield).toBe('wooden_shield');
-    expect(g.inv.logs).toBe(6);
+    expect(g.inv.boards).toBe(5);
     g.craft('wooden_shield');
-    expect(g.inv.logs).toBe(0);
+    expect(g.inv.boards).toBe(0);
     expect(g.gold).toBe(8);
     expect(g.canCraft('wooden_shield')).toBe(false);
   });
   it('провал теряет часть материалов', () => {
     const { g } = newGame(0.99);
-    g.inv.logs = 6;
+    g.inv.boards = 5;
     g.craft('wooden_shield');
-    expect(g.inv.logs).toBe(3);
+    expect(g.inv.boards).toBe(3);
     expect(g.equip.shield).toBeNull();
-    expect(logs(g)).toContain('Щит треснул. Пропало: 3 бревна.');
+    expect(logs(g)).toContain('Щит треснул. Пропало: 2 доски.');
     g.inv.gel = 2;
     g.craft('potion_heal');
     expect(g.inv.gel).toBe(1);

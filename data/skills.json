@@ -1,44 +1,10 @@
 [
-  {
-    "id": "sword",
-    "name": "Мечник",
-    "start": 30,
-    "stat": "str"
-  },
-  {
-    "id": "archery",
-    "name": "Лучник",
-    "start": 0,
-    "stat": "dex"
-  },
-  {
-    "id": "lumber",
-    "name": "Рубка леса",
-    "start": 10,
-    "stat": "str"
-  },
-  {
-    "id": "mining",
-    "name": "Шахтёрство",
-    "start": 0,
-    "stat": "str"
-  },
-  {
-    "id": "smith",
-    "name": "Кузнечное дело",
-    "start": 0,
-    "stat": "str"
-  },
-  {
-    "id": "carp",
-    "name": "Плотничество",
-    "start": 5,
-    "stat": "dex"
-  },
-  {
-    "id": "alch",
-    "name": "Алхимия",
-    "start": 5,
-    "stat": "int"
-  }
+  { "id": "sword", "name": "Мечник", "group": "combat", "stat": "str", "start": 30 },
+  { "id": "defense", "name": "Защита", "group": "combat", "stat": "str", "start": 0 },
+  { "id": "mining", "name": "Горное дело", "group": "gathering", "stat": "str", "start": 0 },
+  { "id": "lumber", "name": "Рубка леса", "group": "gathering", "stat": "str", "start": 10 },
+  { "id": "herbalism", "name": "Сбор трав", "group": "gathering", "stat": "int", "start": 0 },
+  { "id": "smith", "name": "Кузнечное дело", "group": "crafting", "stat": "str", "start": 0 },
+  { "id": "carp", "name": "Плотничество", "group": "crafting", "stat": "dex", "start": 5 },
+  { "id": "alch", "name": "Алхимия", "group": "crafting", "stat": "int", "start": 5 }
 ]

@@ -4,6 +4,7 @@ import { Game } from './rules/game';
 import { WorldScene } from './client/WorldScene';
 import { Hud } from './client/hud';
 import { droppedMap, listenForMapDrop } from './client/mapFile';
+import { setupSaving } from './client/saving';
 
 async function start() {
   // Ждём шрифт, чтобы подписи над героями сразу были красивыми.
@@ -19,11 +20,12 @@ async function start() {
   const game = new Game(data);
   // Для автопроверок в режиме разработки.
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;
-  const hud = new Hud(game);
   game.log('Добро пожаловать в Тихую долину.', 'sys');
   game.log('Нарубите брёвен на щит, а слизь пустите на зелья.', 'sys');
   if (dropped && 'map' in dropped) game.log(`Карта из файла «${dropped.name}». Обычная вернётся, если закрыть вкладку.`, 'good');
   if (dropped && 'error' in dropped) game.log(`Карта «${dropped.name}» не загрузилась: ${dropped.error}`, 'bad');
+  const saving = setupSaving(game);
+  const hud = new Hud(game, saving.restart);
   hud.onEvents(game.drainEvents());
   hud.update();
 

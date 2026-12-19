@@ -11,9 +11,13 @@ export class Hud {
   private sig = '';
   private buttons: { el: HTMLButtonElement; enabled: () => boolean }[] = [];
 
-  constructor(private game: Game) {
+  constructor(
+    private game: Game,
+    restart: () => void,
+  ) {
+    this.setupRestart(restart);
     const craft = $('craft');
-    for (const r of game.data.recipes) {
+    for (const r of game.availableRecipes()) {
       const res = game.item(r.result);
       const needs = Object.entries(r.needs)
         .map(([id, n]) => {
@@ -28,6 +32,29 @@ export class Hud {
     addEventListener('keydown', (e) => {
       if (['q', 'Q', 'й', 'Й'].includes(e.key)) game.useItem(POTION);
       if (e.key === 'Escape') game.cancel();
+    });
+  }
+
+  /** «Начать заново»: первый клик спрашивает, второй стирает прогресс. */
+  private setupRestart(restart: () => void) {
+    const b = $('restart') as HTMLButtonElement;
+    const [title, hint] = [b.querySelector('span')!, b.querySelector('small')!];
+    let armed = false;
+    let timer = 0;
+    const reset = () => {
+      armed = false;
+      b.classList.remove('danger');
+      title.textContent = 'Начать заново';
+      hint.textContent = 'сотрёт прогресс';
+    };
+    b.addEventListener('click', () => {
+      if (armed) return restart();
+      armed = true;
+      b.classList.add('danger');
+      title.textContent = 'Точно? Нажмите ещё раз';
+      hint.textContent = 'навыки и сумка пропадут';
+      clearTimeout(timer);
+      timer = window.setTimeout(reset, 4000);
     });
   }
 
@@ -89,7 +116,10 @@ export class Hud {
     const lower = (id: string | null) => (id ? g.item(id).name.toLowerCase() : 'нет');
     $('char').replaceChildren(row('Золото', g.gold), row('Оружие', lower(g.equip.weapon)), row('Щит', lower(g.equip.shield)));
 
-    const bag = g.data.items.filter((it) => it.type === 'resource' || it.type === 'consumable');
+    const got = g.obtainableItems();
+    const bag = g.data.items.filter(
+      (it) => (it.type === 'resource' || it.type === 'consumable') && (got.has(it.id) || (g.inv[it.id] ?? 0) > 0),
+    );
     $('bag').replaceChildren(
       ...bag.map((it) => {
         // «Зелья лечения» во множественном числе, как в прототипе.

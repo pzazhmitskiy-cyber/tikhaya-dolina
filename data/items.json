@@ -1,56 +1,23 @@
 [
-  {
-    "id": "logs",
-    "name": "Брёвна",
-    "type": "resource",
-    "npc_price": 1,
-    "forms": [
-      "бревно",
-      "бревна",
-      "брёвен"
-    ]
-  },
-  {
-    "id": "gel",
-    "name": "Слизь",
-    "type": "resource",
-    "npc_price": 2,
-    "forms": [
-      "слизь",
-      "слизи",
-      "слизи"
-    ]
-  },
-  {
-    "id": "potion_heal",
-    "name": "Зелье лечения",
-    "type": "consumable",
-    "heal": 25,
-    "npc_price": 8,
-    "forms": [
-      "зелье лечения",
-      "зелья лечения",
-      "зелий лечения"
-    ]
-  },
-  {
-    "id": "short_sword",
-    "name": "Короткий меч",
-    "type": "weapon",
-    "dmg": [
-      3,
-      6
-    ],
-    "durability": 50,
-    "npc_price": 15
-  },
-  {
-    "id": "wooden_shield",
-    "name": "Деревянный щит",
-    "type": "shield",
-    "block": 0.2,
-    "armor": 1,
-    "durability": 40,
-    "npc_price": 8
-  }
+  { "id": "logs", "name": "Брёвна", "type": "resource", "weight": 2, "npc_price": 1, "forms": ["бревно", "бревна", "брёвен"] },
+  { "id": "boards", "name": "Доски", "type": "resource", "weight": 1, "npc_price": 1, "forms": ["доска", "доски", "досок"] },
+  { "id": "iron_ore", "name": "Железная руда", "type": "resource", "weight": 3, "npc_price": 2, "forms": ["кусок руды", "куска руды", "кусков руды"] },
+  { "id": "iron_ingot", "name": "Железные слитки", "type": "resource", "weight": 1, "npc_price": 5, "forms": ["слиток", "слитка", "слитков"] },
+  { "id": "bloodwort", "name": "Кровохлёбка", "type": "resource", "weight": 0.2, "npc_price": 2, "forms": ["кровохлёбка", "кровохлёбки", "кровохлёбок"] },
+  { "id": "gel", "name": "Слизь", "type": "resource", "weight": 0.5, "npc_price": 2, "forms": ["слизь", "слизи", "слизи"] },
+
+  { "id": "potion_heal", "name": "Зелье лечения", "type": "consumable", "heal": 25, "weight": 0.5, "npc_price": 8, "forms": ["зелье лечения", "зелья лечения", "зелий лечения"] },
+  { "id": "potion_heal_greater", "name": "Большое зелье лечения", "type": "consumable", "heal": 45, "weight": 0.5, "npc_price": 20, "forms": ["большое зелье лечения", "больших зелья лечения", "больших зелий лечения"] },
+
+  { "id": "short_sword", "name": "Короткий меч", "type": "weapon", "slot": "right_hand", "dmg": [3, 6], "durability": 50, "weight": 5, "npc_price": 15 },
+  { "id": "long_sword", "name": "Длинный меч", "type": "weapon", "slot": "right_hand", "dmg": [5, 9], "durability": 70, "weight": 6, "npc_price": 40 },
+  { "id": "hatchet", "name": "Топор", "type": "tool", "slot": "right_hand", "gather": "lumber", "dmg": [2, 5], "durability": 60, "weight": 4, "npc_price": 12 },
+  { "id": "pickaxe", "name": "Кирка", "type": "tool", "slot": "right_hand", "gather": "mining", "dmg": [1, 4], "durability": 60, "weight": 5, "npc_price": 14 },
+
+  { "id": "wooden_shield", "name": "Деревянный щит", "type": "shield", "slot": "left_hand", "block": 0.2, "armor": 1, "durability": 40, "weight": 6, "npc_price": 8 },
+  { "id": "banded_shield", "name": "Окованный щит", "type": "shield", "slot": "left_hand", "block": 0.3, "armor": 2, "durability": 70, "weight": 8, "npc_price": 30 },
+
+  { "id": "iron_helmet", "name": "Железный шлем", "type": "armor", "slot": "head", "armor": 1, "durability": 60, "weight": 4, "npc_price": 20 },
+  { "id": "chainmail", "name": "Кольчуга", "type": "armor", "slot": "body", "armor": 3, "durability": 80, "weight": 15, "npc_price": 50 },
+  { "id": "iron_boots", "name": "Железные сапоги", "type": "armor", "slot": "feet", "armor": 1, "durability": 60, "weight": 5, "npc_price": 22 }
 ]

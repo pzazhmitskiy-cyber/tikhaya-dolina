@@ -200,7 +200,7 @@ export class Game {
           this.log(r.msg_success, 'good');
         }
       } else {
-        this.inv[res.id] = (this.inv[res.id] ?? 0) + 1;
+        this.inv[res.id] = (this.inv[res.id] ?? 0) + (r.count ?? 1);
         this.log(r.msg_success, 'good');
       }
     } else {
@@ -325,10 +325,10 @@ export class Game {
     p.cd = L.chop_cd;
     this.events.push({ type: 'swing' });
     if (this.rng() < chopChance(this.skills[L.skill] ?? 0, L)) {
-      this.inv.logs = (this.inv.logs ?? 0) + 1;
+      this.inv[L.item] = (this.inv[L.item] ?? 0) + 1;
       t.logs--;
       this.log('Вы кладёте бревно в сумку.', 'good');
-      this.float(p, '+1 бревно', 'loot');
+      this.float(p, `+${this.count(L.item, 1)}`, 'loot');
     } else this.log('Вы рубите дерево, но годного бревна не выходит.');
     this.useSkill(L.skill);
     if (t.logs <= 0) {
@@ -469,10 +469,36 @@ export class Game {
     this.step(m, dt, m.aggro ? AI.chase_speed : AI.walk_speed);
   }
 
+  /**
+   * Предметы, которые в нынешнем мире можно раздобыть: стартовые, добыча с монстров,
+   * брёвна с деревьев и всё, что из этого крафтится. Руда и травы попадут сюда сами,
+   * когда появятся горное дело и сбор трав.
+   */
+  obtainableItems(): Set<string> {
+    const B = this.data.balance;
+    const got = new Set<string>([B.lumber.item, ...Object.keys(B.player.start_items)]);
+    for (const m of this.data.mobs) for (const id of Object.keys(m.loot)) if (id !== 'gold') got.add(id);
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const r of this.data.recipes)
+        if (!got.has(r.result) && Object.keys(r.needs).every((id) => got.has(id))) {
+          got.add(r.result);
+          changed = true;
+        }
+    }
+    return got;
+  }
+
+  /** Рецепты, для которых в нынешнем мире можно собрать материалы (их показываем в панели ремесла). */
+  availableRecipes(): RecipeDef[] {
+    const got = this.obtainableItems();
+    return this.data.recipes.filter((r) => Object.keys(r.needs).every((id) => got.has(id)));
+  }
+
   /** Навыки, которые сейчас где-то используются (их показываем в панели). */
   usedSkills(): string[] {
     const B = this.data.balance;
-    const used = new Set([B.combat.skill, B.lumber.skill, ...this.data.recipes.map((r) => r.skill)]);
+    const used = new Set([B.combat.skill, B.lumber.skill, ...this.availableRecipes().map((r) => r.skill)]);
     return this.data.skills.filter((s) => used.has(s.id)).map((s) => s.id);
   }
 
