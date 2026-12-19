@@ -11,7 +11,11 @@ export class Hud {
   private sig = '';
   private buttons: { el: HTMLButtonElement; enabled: () => boolean }[] = [];
 
-  constructor(private game: Game) {
+  constructor(
+    private game: Game,
+    restart: () => void,
+  ) {
+    this.setupRestart(restart);
     const craft = $('craft');
     for (const r of game.data.recipes) {
       const res = game.item(r.result);
@@ -28,6 +32,29 @@ export class Hud {
     addEventListener('keydown', (e) => {
       if (['q', 'Q', 'й', 'Й'].includes(e.key)) game.useItem(POTION);
       if (e.key === 'Escape') game.cancel();
+    });
+  }
+
+  /** «Начать заново»: первый клик спрашивает, второй стирает прогресс. */
+  private setupRestart(restart: () => void) {
+    const b = $('restart') as HTMLButtonElement;
+    const [title, hint] = [b.querySelector('span')!, b.querySelector('small')!];
+    let armed = false;
+    let timer = 0;
+    const reset = () => {
+      armed = false;
+      b.classList.remove('danger');
+      title.textContent = 'Начать заново';
+      hint.textContent = 'сотрёт прогресс';
+    };
+    b.addEventListener('click', () => {
+      if (armed) return restart();
+      armed = true;
+      b.classList.add('danger');
+      title.textContent = 'Точно? Нажмите ещё раз';
+      hint.textContent = 'навыки и сумка пропадут';
+      clearTimeout(timer);
+      timer = window.setTimeout(reset, 4000);
     });
   }
 

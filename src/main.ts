@@ -3,6 +3,7 @@ import { gameData } from './data';
 import { Game } from './rules/game';
 import { WorldScene } from './client/WorldScene';
 import { Hud } from './client/hud';
+import { setupSaving } from './client/saving';
 
 async function start() {
   // Ждём шрифт, чтобы подписи над героями сразу были красивыми.
@@ -14,9 +15,10 @@ async function start() {
   const game = new Game(gameData);
   // Для автопроверок в режиме разработки.
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;
-  const hud = new Hud(game);
   game.log('Добро пожаловать в Тихую долину.', 'sys');
   game.log('Нарубите брёвен на щит, а слизь пустите на зелья.', 'sys');
+  const saving = setupSaving(game);
+  const hud = new Hud(game, saving.restart);
   hud.onEvents(game.drainEvents());
   hud.update();
 
