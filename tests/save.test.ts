@@ -25,7 +25,10 @@ function played(): Game {
   g.inv.gel = 3;
   g.inv.potion_heal = 2;
   g.gold = 55;
-  g.equip.shield = 'wooden_shield';
+  g.equip.left_hand = 'wooden_shield';
+  g.inv.leather_belt = 0;
+  g.equip.belt = 'leather_belt';
+  g.quick[1] = 'potion_heal_greater';
   g.player.hp = 12;
   let spot: [number, number] | null = null;
   for (let y = 15; y < 25 && !spot; y++) for (let x = 8; x < 16 && !spot; x++) if (isFree(g.world, x, y)) spot = [x, y];
@@ -43,7 +46,15 @@ describe('сохранение прогресса', () => {
     expect(b.skills).toEqual(a.skills);
     expect(b.inv).toEqual(a.inv);
     expect(b.gold).toBe(55);
-    expect(b.equip).toEqual({ weapon: 'short_sword', shield: 'wooden_shield' });
+    expect(b.equip).toEqual({
+      right_hand: 'short_sword',
+      left_hand: 'wooden_shield',
+      head: null,
+      body: null,
+      feet: null,
+      belt: 'leather_belt',
+    });
+    expect(b.quick).toEqual(a.quick);
     expect([b.player.x, b.player.y, b.player.hp]).toEqual([a.player.x, a.player.y, 12]);
   });
 
@@ -84,7 +95,7 @@ describe('сохранение переживает смену таблиц и �
     delete s.skills.lumber; // в старом сохранении навыка ещё не было
     s.skills.alchemy_old = 30; // навык убрали из таблиц
     s.inv.slime_core = 4; // предмет убрали из таблиц
-    s.inv.short_sword = 1; // кованая вещь в сумке сохраняется
+    s.inv.short_sword = 1; // запасной меч в сумке — можно
     const g = newGame();
     const r = applySave(g, s);
     expect(r.ok).toBe(true);
@@ -97,7 +108,7 @@ describe('сохранение переживает смену таблиц и �
     if (r.ok) expect(r.notes.length).toBe(2);
   });
 
-  it('старое сохранение без кирки получает её обратно, кованые вещи остаются', () => {
+  it('сохранение без кирки получает её обратно, кованые вещи остаются', () => {
     const s = makeSave(played());
     delete s.inv.pickaxe; // сохранено до появления горного дела
     s.inv.iron_helmet = 1;
@@ -112,10 +123,14 @@ describe('сохранение переживает смену таблиц и �
 
   it('несуществующее снаряжение заменяется стартовым', () => {
     const s = makeSave(played());
-    s.equip = { weapon: 'golden_axe', shield: 'logs' };
+    s.equip.right_hand = 'golden_axe';
+    s.equip.left_hand = 'logs';
+    s.equip.head = 'wooden_shield'; // щит на голову не надеть
     const g = newGame();
     applySave(g, s);
-    expect(g.equip).toEqual({ weapon: gameData.balance.player.weapon, shield: null });
+    expect(g.equip.right_hand).toBe(gameData.balance.player.start_equip.right_hand);
+    expect(g.equip.left_hand).toBeNull();
+    expect(g.equip.head).toBeNull();
   });
 
   it('сохранение со старой карты 32×32 — герой у дома, остальное на месте', () => {

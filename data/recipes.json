@@ -17,7 +17,7 @@
     "needs": { "boards": 5 },
     "result": "wooden_shield",
     "fail_loss": { "boards": 2 },
-    "msg_success": "Вы мастерите деревянный щит и берёте его в руку.",
+    "msg_success": "Вы мастерите деревянный щит.",
     "msg_fail": "Щит треснул."
   },
   {
@@ -27,7 +27,7 @@
     "needs": { "boards": 4, "iron_ingot": 2 },
     "result": "banded_shield",
     "fail_loss": { "boards": 2, "iron_ingot": 1 },
-    "msg_success": "Вы оковываете щит железом и берёте его в руку.",
+    "msg_success": "Вы оковываете щит железом.",
     "msg_fail": "Обод лёг криво, щит пришлось разобрать."
   },
   {
@@ -77,7 +77,7 @@
     "needs": { "iron_ingot": 6, "boards": 1 },
     "result": "long_sword",
     "fail_loss": { "iron_ingot": 3 },
-    "msg_success": "Вы куёте длинный меч и берёте его в руку.",
+    "msg_success": "Вы куёте длинный меч.",
     "msg_fail": "Клинок лопнул на наковальне."
   },
   {

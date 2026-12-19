@@ -1,9 +1,11 @@
 import type { Game } from './game';
 import { isFree } from './world';
+import { SLOTS } from './equipment';
+import type { Slot } from './types';
 
 /**
- * Сохранение прогресса героя: навыки, сумка, золото, снаряжение, здоровье, место.
- * Мир (деревья, монстры) не сохраняется: он общий и живёт своей жизнью.
+ * Сохранение прогресса героя: навыки, сумка, золото, снаряжение, быстрые слоты, здоровье, место.
+ * Мир (деревья, монстры, кучки вещей на земле) не сохраняется: он общий и живёт своей жизнью.
  *
  * Формат с номером версии. Таблицы и карта будут меняться, поэтому чтение
  * терпимое: неизвестные навыки и предметы отбрасываются, недостающие берутся
@@ -13,10 +15,10 @@ import { isFree } from './world';
  * Код без браузера: на этапе 2 тот же формат сможет хранить сервер.
  */
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
-export interface SaveV1 {
-  v: 1;
+export interface SaveV2 {
+  v: 2;
   /** Когда сохранено (мс с 1970). Для отладки и будущего «последний вход». */
   savedAt: number;
   player: { x: number; y: number; hp: number };
@@ -25,22 +27,31 @@ export interface SaveV1 {
   skills: Record<string, number>;
   inv: Record<string, number>;
   gold: number;
-  equip: { weapon: string | null; shield: string | null };
+  /** Что надето, по слотам. */
+  equip: Record<Slot, string | null>;
+  /** Быстрые слоты: вид предмета или null. */
+  quick: (string | null)[];
 }
 
-export type SaveData = SaveV1;
+export type SaveData = SaveV2;
 
 /**
  * Переходы со старых версий на новые. Когда формат поменяется:
  * поднять SAVE_VERSION и добавить сюда шаг «из N в N+1».
  */
-const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  // v1: снаряжение было только «оружие» и «щит», быстрых слотов не было.
+  1: (old) => {
+    const e = isObj(old.equip) ? old.equip : {};
+    return { ...old, v: 2, equip: { right_hand: e.weapon ?? null, left_hand: e.shield ?? null } };
+  },
+};
 
 /** Снять снимок прогресса. */
 export function makeSave(g: Game, now = Date.now()): SaveData {
   const p = g.player;
   return {
-    v: 1,
+    v: 2,
     savedAt: now,
     player: { x: Math.round(p.x), y: Math.round(p.y), hp: p.hp },
     map: g.world.size,
@@ -48,6 +59,7 @@ export function makeSave(g: Game, now = Date.now()): SaveData {
     inv: Object.fromEntries(Object.entries(g.inv).filter(([, n]) => n > 0)),
     gold: g.gold,
     equip: { ...g.equip },
+    quick: [...g.quick],
   };
 }
 
@@ -58,12 +70,13 @@ export type LoadResult =
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Довести сырое сохранение любой известной версии до текущей. */
-function upgrade(raw: unknown): Record<string, unknown> | 'broken' | 'too_new' {
+/** Довести сырое сохранение любой известной версии до текущей. from — с какой версии пришло. */
+function upgrade(raw: unknown): { s: Record<string, unknown>; from: number } | 'broken' | 'too_new' {
   if (!isObj(raw)) return 'broken';
   let v = num(raw.v);
   if (v === null || v < 1 || !Number.isInteger(v)) return 'broken';
   if (v > SAVE_VERSION) return 'too_new';
+  const from = v;
   let cur = raw;
   while (v < SAVE_VERSION) {
     const step = MIGRATIONS[v];
@@ -71,7 +84,7 @@ function upgrade(raw: unknown): Record<string, unknown> | 'broken' | 'too_new' {
     cur = step(cur);
     v++;
   }
-  return cur;
+  return { s: cur, from };
 }
 
 /**
@@ -81,8 +94,9 @@ function upgrade(raw: unknown): Record<string, unknown> | 'broken' | 'too_new' {
  */
 export function applySave(g: Game, raw: unknown): LoadResult {
   if (raw === null || raw === undefined) return { ok: false, reason: 'empty' };
-  const s = upgrade(raw);
-  if (s === 'broken' || s === 'too_new') return { ok: false, reason: s };
+  const up = upgrade(raw);
+  if (up === 'broken' || up === 'too_new') return { ok: false, reason: up };
+  const s = up.s;
 
   const notes: string[] = [];
   const max = g.data.balance.skill_gain.max;
@@ -112,15 +126,43 @@ export function applySave(g: Game, raw: unknown): LoadResult {
   const gold = num(s.gold);
   if (gold !== null) g.gold = Math.max(0, Math.floor(gold));
 
-  // Снаряжение: только существующие вещи подходящего вида.
+  // Снаряжение: только существующие вещи для этого слота. Нет слота в сохранении — стартовое.
   if (isObj(s.equip)) {
-    for (const slot of ['weapon', 'shield'] as const) {
+    for (const slot of SLOTS) {
       const id = s.equip[slot];
-      if (id === null && slot === 'shield') g.equip.shield = null;
-      else if (typeof id === 'string' && itemIds.get(id)?.type === slot) g.equip[slot] = id;
+      if (id === null) g.equip[slot] = null;
+      else if (typeof id === 'string' && itemIds.get(id)?.slot === slot) g.equip[slot] = id;
       else if (id !== undefined) notes.push(`${slot}: вещи ${String(id)} нет, оставлено стартовое`);
     }
+    // Двуручное и щит одновременно — щит в сумку.
+    const right = g.equip.right_hand ? itemIds.get(g.equip.right_hand) : undefined;
+    if (right?.two_handed && g.equip.left_hand) {
+      g.inv[g.equip.left_hand] = (g.inv[g.equip.left_hand] ?? 0) + 1;
+      g.equip.left_hand = null;
+      notes.push('двуручное и щит сразу: щит убран в сумку');
+    }
   }
+
+  // Быстрые слоты: только расходники.
+  if (Array.isArray(s.quick))
+    for (let i = 0; i < g.quick.length; i++) {
+      const id = s.quick[i];
+      if (id === undefined || id === null) g.quick[i] = null;
+      else if (typeof id === 'string' && itemIds.get(id)?.type === 'consumable') g.quick[i] = id;
+      else {
+        g.quick[i] = null;
+        notes.push(`быстрый слот ${i + 1}: ${String(id)} не расходник`);
+      }
+    }
+
+  // Сохранение старше снаряжения: стартовые вещи с поясом и т. п. выдаём, если их нет ни в сумке, ни на герое.
+  if (up.from < 2)
+    for (const [id, n] of Object.entries(g.data.balance.player.start_items)) {
+      const it = itemIds.get(id);
+      if (!it?.slot || (g.inv[id] ?? 0) > 0 || Object.values(g.equip).includes(id)) continue;
+      g.inv[id] = n;
+      notes.push(`выдано стартовое: ${id}`);
+    }
 
   // Стартовые инструменты (кирка) выдаём заново, если их нет: иначе старое сохранение
   // застрянет без кирки, а выковать её не из чего. Пока инструменты не ломаются, потерять их нельзя.
