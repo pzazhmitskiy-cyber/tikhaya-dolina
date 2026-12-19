@@ -1,30 +1,133 @@
 [
   {
+    "id": "boards",
+    "skill": "carp",
+    "difficulty": 0,
+    "needs": { "logs": 2 },
+    "result": "boards",
+    "count": 3,
+    "fail_loss": { "logs": 1 },
+    "msg_success": "Вы распиливаете брёвна на доски.",
+    "msg_fail": "Пила увязла, бревно расколото."
+  },
+  {
     "id": "wooden_shield",
     "skill": "carp",
     "difficulty": 20,
-    "needs": {
-      "logs": 6
-    },
+    "needs": { "boards": 5 },
     "result": "wooden_shield",
-    "fail_loss": {
-      "logs": 3
-    },
+    "fail_loss": { "boards": 2 },
     "msg_success": "Вы мастерите деревянный щит и берёте его в руку.",
     "msg_fail": "Щит треснул."
+  },
+  {
+    "id": "banded_shield",
+    "skill": "carp",
+    "difficulty": 45,
+    "needs": { "boards": 4, "iron_ingot": 2 },
+    "result": "banded_shield",
+    "fail_loss": { "boards": 2, "iron_ingot": 1 },
+    "msg_success": "Вы оковываете щит железом и берёте его в руку.",
+    "msg_fail": "Обод лёг криво, щит пришлось разобрать."
+  },
+  {
+    "id": "iron_ingot",
+    "skill": "smith",
+    "difficulty": 0,
+    "needs": { "iron_ore": 2 },
+    "result": "iron_ingot",
+    "fail_loss": { "iron_ore": 1 },
+    "msg_success": "Вы переплавляете руду в слиток.",
+    "msg_fail": "Руда выгорела в шлак."
+  },
+  {
+    "id": "hatchet",
+    "skill": "smith",
+    "difficulty": 15,
+    "needs": { "iron_ingot": 2, "boards": 1 },
+    "result": "hatchet",
+    "fail_loss": { "iron_ingot": 1 },
+    "msg_success": "Вы куёте топор.",
+    "msg_fail": "Лезвие треснуло при закалке."
+  },
+  {
+    "id": "pickaxe",
+    "skill": "smith",
+    "difficulty": 20,
+    "needs": { "iron_ingot": 3, "boards": 1 },
+    "result": "pickaxe",
+    "fail_loss": { "iron_ingot": 1 },
+    "msg_success": "Вы куёте кирку.",
+    "msg_fail": "Кирка вышла кривой, металл ушёл в лом."
+  },
+  {
+    "id": "short_sword",
+    "skill": "smith",
+    "difficulty": 15,
+    "needs": { "iron_ingot": 3 },
+    "result": "short_sword",
+    "fail_loss": { "iron_ingot": 1 },
+    "msg_success": "Вы куёте короткий меч.",
+    "msg_fail": "Клинок повело при закалке."
+  },
+  {
+    "id": "long_sword",
+    "skill": "smith",
+    "difficulty": 50,
+    "needs": { "iron_ingot": 6, "boards": 1 },
+    "result": "long_sword",
+    "fail_loss": { "iron_ingot": 3 },
+    "msg_success": "Вы куёте длинный меч и берёте его в руку.",
+    "msg_fail": "Клинок лопнул на наковальне."
+  },
+  {
+    "id": "iron_helmet",
+    "skill": "smith",
+    "difficulty": 30,
+    "needs": { "iron_ingot": 4 },
+    "result": "iron_helmet",
+    "fail_loss": { "iron_ingot": 2 },
+    "msg_success": "Вы куёте железный шлем.",
+    "msg_fail": "Шлем прогнулся, металл ушёл в лом."
+  },
+  {
+    "id": "iron_boots",
+    "skill": "smith",
+    "difficulty": 35,
+    "needs": { "iron_ingot": 5 },
+    "result": "iron_boots",
+    "fail_loss": { "iron_ingot": 2 },
+    "msg_success": "Вы куёте железные сапоги.",
+    "msg_fail": "Сапоги не сошлись по мерке, металл ушёл в лом."
+  },
+  {
+    "id": "chainmail",
+    "skill": "smith",
+    "difficulty": 60,
+    "needs": { "iron_ingot": 10 },
+    "result": "chainmail",
+    "fail_loss": { "iron_ingot": 4 },
+    "msg_success": "Вы склёпываете кольчугу.",
+    "msg_fail": "Кольца рассыпались, часть металла пропала."
   },
   {
     "id": "potion_heal",
     "skill": "alch",
     "difficulty": 15,
-    "needs": {
-      "gel": 2
-    },
+    "needs": { "gel": 2 },
     "result": "potion_heal",
-    "fail_loss": {
-      "gel": 1
-    },
+    "fail_loss": { "gel": 1 },
     "msg_success": "Вы варите зелье лечения.",
     "msg_fail": "Зелье свернулось."
+  },
+  {
+    "id": "potion_heal_greater",
+    "skill": "alch",
+    "difficulty": 40,
+    "needs": { "bloodwort": 3, "gel": 1 },
+    "result": "potion_heal_greater",
+    "fail_loss": { "bloodwort": 2 },
+    "msg_success": "Вы варите большое зелье лечения.",
+    "msg_fail": "Отвар выкипел."
   }
 ]
