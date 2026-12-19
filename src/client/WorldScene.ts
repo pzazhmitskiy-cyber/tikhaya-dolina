@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { Game, GameEvent, FloatKind, Mob } from '../rules/game';
 import type { Tree } from '../rules/world';
 
-import { iso, tileAt } from './iso';
+import { SPRITE_RES, iso, tileAt } from './iso';
 import { makeGround, makeRock, makeSlime, makeStump, makeTrees, type Anchored } from './textures';
 import knightUrl from '../../art/sprites/colonist.png';
 import houseUrl from '../../art/sprites/townhall.png';
@@ -122,6 +122,7 @@ export class WorldScene extends Phaser.Scene {
       this.add
         .image(Math.round(bx), Math.round(by), 'house')
         .setOrigin(0.62, 0.95)
+        .setScale(1 / SPRITE_RES.house)
         .setDepth(h.x[1] + h.y[1] + 1.9);
     }
 
@@ -138,7 +139,10 @@ export class WorldScene extends Phaser.Scene {
     const kn = this.textures.get('knight').getSourceImage();
     this.knightShadow = this.add.ellipse(0, 0, 28, 10, 0x000000, 0.28).setDepth(-97);
     this.textures.get('knight').setFilter(Phaser.Textures.FilterMode.LINEAR);
-    this.knight = this.add.image(0, 0, 'knight').setOrigin(0.42, (kn.height - 3) / kn.height);
+    this.knight = this.add
+      .image(0, 0, 'knight')
+      .setOrigin(0.42, (kn.height - 9) / kn.height)
+      .setScale(1 / SPRITE_RES.hero);
     this.swingG = this.add.graphics();
     this.nameLabel = this.label(g.data.balance.player.name, '#ffffff');
 
@@ -149,7 +153,9 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private fitZoom() {
-    this.cameras.main.setZoom(this.scale.width < 600 ? 0.85 : 1.15);
+    // Размер холста уже умножен на масштаб экрана, поэтому и камеру умножаем на него.
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    this.cameras.main.setZoom((this.scale.width / dpr < 600 ? 0.85 : 1.15) * dpr);
   }
 
   /** Клик: монстр → атаковать, дерево → рубить, земля → идти. */
@@ -255,7 +261,7 @@ export class WorldScene extends Phaser.Scene {
     for (const v of this.trees) {
       const a = v.tree.logs > 0 ? v.full : v.stump;
       if (v.img.texture.key !== a.key) v.img.setTexture(a.key);
-      v.img.setOrigin(a.ox, a.oy).setScale(v.tree.logs > 0 ? v.tree.scale : 1);
+      v.img.setOrigin(a.ox, a.oy).setScale(v.tree.logs > 0 ? v.tree.scale / SPRITE_RES.tree : 1);
     }
 
     // Монстры.
@@ -292,7 +298,7 @@ export class WorldScene extends Phaser.Scene {
       .setFlipX(p.face < 0)
       .setDepth(pd);
     this.knightShadow.setPosition(px, py + 2);
-    this.nameLabel.setPosition(px, py - this.knight.height - 8).setDepth(pd + 0.005);
+    this.nameLabel.setPosition(px, py - this.knight.displayHeight - 8).setDepth(pd + 0.005);
     this.swingG.clear().setDepth(pd + 0.004);
     if (this.swing > 0) {
       this.swing = Math.max(0, this.swing - dt);
