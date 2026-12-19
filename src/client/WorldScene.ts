@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import type { Game, GameEvent, FloatKind, Mob } from '../rules/game';
+import type { Game, GameEvent, FloatKind, Mob, Pile } from '../rules/game';
 import type { Tree } from '../rules/world';
 
 import { SPRITE_RES, iso, tileAt } from './iso';
-import { makeGround, makeRock, makeSlime, makeStump, makeTrees, type Anchored } from './textures';
+import { makeGround, makeRock, makeSack, makeSlime, makeStump, makeTrees, type Anchored } from './textures';
 import knightUrl from '../../art/sprites/colonist.png';
 import houseUrl from '../../art/sprites/townhall.png';
 import treeRed from '../../art/sprites/tree_red.png';
@@ -18,6 +18,7 @@ const FLOAT_COLORS: Record<FloatKind, string> = {
   hurt: '#ff6b6b',
   block: '#8fd3ff',
   heal: '#9be37a',
+  drop: '#ffb070',
 };
 /** Цвет слизня по виду монстра (только внешний вид). */
 const MOB_COLORS: Record<string, string> = { slime: '#8a5cd6', fire_slime: '#d1384a' };
@@ -32,6 +33,11 @@ interface MobView {
   bar: Phaser.GameObjects.Rectangle;
   bob: number;
 }
+interface PileView {
+  img: Phaser.GameObjects.Image;
+  label: Phaser.GameObjects.Text;
+  sig: string;
+}
 interface TreeView {
   tree: Tree;
   img: Phaser.GameObjects.Image;
@@ -44,6 +50,8 @@ export class WorldScene extends Phaser.Scene {
   private time_ = 0;
   private trees: TreeView[] = [];
   private mobs: MobView[] = [];
+  private piles = new Map<number, PileView>();
+  private sack!: Anchored;
   private knight!: Phaser.GameObjects.Image;
   private knightShadow!: Phaser.GameObjects.Ellipse;
   private nameLabel!: Phaser.GameObjects.Text;
@@ -136,6 +144,8 @@ export class WorldScene extends Phaser.Scene {
       this.mobs.push({ mob: m, body, shadow, label, barBg, bar, bob: Math.random() * 6 });
     }
 
+    this.sack = makeSack(this);
+
     const kn = this.textures.get('knight').getSourceImage();
     this.knightShadow = this.add.ellipse(0, 0, 28, 10, 0x000000, 0.28).setDepth(-97);
     this.textures.get('knight').setFilter(Phaser.Textures.FilterMode.LINEAR);
@@ -158,7 +168,7 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.setZoom((this.scale.width / dpr < 600 ? 0.85 : 1.15) * dpr);
   }
 
-  /** Клик: монстр → атаковать, дерево → рубить, земля → идти. */
+  /** Клик: монстр → атаковать, кучка вещей → поднять, дерево → рубить, земля → идти. */
   private click(pointer: Phaser.Input.Pointer) {
     const g = this.game_;
     const { x: wx, y: wy } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -173,6 +183,16 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     if (best) return g.attack(best.id);
+    let bp: Pile | null = null;
+    bk = -1;
+    for (const q of g.piles) {
+      const [sx, sy] = iso(q.x, q.y);
+      if (Math.hypot(wx - sx, wy - (sy - 8)) < 16 && q.x + q.y > bk) {
+        bp = q;
+        bk = q.x + q.y;
+      }
+    }
+    if (bp) return g.pickUp(bp.id);
     let bt: Tree | null = null;
     bk = -1;
     for (const t of g.world.trees) {
@@ -251,7 +271,7 @@ export class WorldScene extends Phaser.Scene {
     }
     const tg = g.target;
     if (tg) {
-      const o = tg.kind === 'mob' ? tg.mob : tg.tree;
+      const o = tg.kind === 'mob' ? tg.mob : tg.kind === 'tree' ? tg.tree : tg.pile;
       const [sx, sy] = iso(o.x, o.y);
       this.overlay.lineStyle(2, 0xffd84d, 1);
       this.overlay.strokeEllipse(sx, sy + 1, 44, 20);
@@ -263,6 +283,8 @@ export class WorldScene extends Phaser.Scene {
       if (v.img.texture.key !== a.key) v.img.setTexture(a.key);
       v.img.setOrigin(a.ox, a.oy).setScale(v.tree.logs > 0 ? v.tree.scale / SPRITE_RES.tree : 1);
     }
+
+    this.drawPiles();
 
     // Монстры.
     for (const v of this.mobs) {
@@ -321,8 +343,43 @@ export class WorldScene extends Phaser.Scene {
       f.text.setPosition(sx, sy - 50 - f.a * 30).setAlpha(Math.max(0, 1 - f.a));
     }
     while (this.floats.length && this.floats[0].a > 1) this.floats.shift()!.text.destroy();
+  }
+
+  /** Кучки вещей на земле: появляются, меняют подпись, исчезают. */
+  private drawPiles() {
+    const g = this.game_;
+    const alive = new Set<number>();
+    for (const q of g.piles) {
+      alive.add(q.id);
+      let v = this.piles.get(q.id);
+      const [sx, sy] = iso(q.x, q.y);
+      if (!v) {
+        const img = this.add.image(sx, sy, this.sack.key).setOrigin(this.sack.ox, this.sack.oy).setDepth(q.x + q.y - 0.01);
+        const label = this.label('', '#ffd9a0').setPosition(sx, sy + 14).setDepth(999);
+        v = { img, label, sig: '' };
+        this.piles.set(q.id, v);
+      }
+      const sig = JSON.stringify(q.items);
+      if (sig !== v.sig) {
+        v.sig = sig;
+        v.label.setText(pileLabel(g, q));
+      }
+    }
+    for (const [id, v] of this.piles)
+      if (!alive.has(id)) {
+        v.img.destroy();
+        v.label.destroy();
+        this.piles.delete(id);
+      }
 
   }
+}
+
+/** Подпись кучки: «Брёвна: 5» или «Вещи: 3 вида». */
+function pileLabel(g: Game, q: Pile): string {
+  const ids = Object.keys(q.items);
+  if (ids.length === 1) return `${g.item(ids[0]).name}: ${q.items[ids[0]]}`;
+  return `Вещи: ${ids.length} вида`;
 }
 
 function makeSlimeFor(scene: Phaser.Scene, m: Mob): Anchored {

@@ -107,7 +107,7 @@ describe('таблицы data/*.json согласованы', () => {
   it('у каждого предмета есть вес, у надеваемых — слот, у инструментов — навык добычи', () => {
     for (const it of gameData.items) {
       expect(it.weight).toBeGreaterThan(0);
-      if (['weapon', 'tool', 'shield', 'armor'].includes(it.type)) expect(it.slot).toBeTruthy();
+      if (['weapon', 'tool', 'shield', 'armor', 'belt'].includes(it.type)) expect(it.slot).toBeTruthy();
       if (it.type === 'tool') expect(skills.has(it.gather!)).toBe(true);
     }
   });
@@ -131,16 +131,18 @@ describe('цепочки крафта', () => {
     expect(g.inv.iron_ingot).toBe(3);
     g.craft('pickaxe');
     expect(g.inv.pickaxe).toBe(1);
-    expect(g.equip.weapon).toBe('short_sword'); // кирку не берём в руку вместо меча
+    expect(g.equip.right_hand).toBe('short_sword'); // кирку не берём в руку вместо меча
   });
-  it('длинный меч сразу в руку, окованный щит — на левую', () => {
+  it('длинный меч — в сумку (рука занята), окованный щит — сразу на пустую левую руку', () => {
     const { g } = newGame(0);
     g.inv.iron_ingot = 8;
     g.inv.boards = 5;
     g.craft('long_sword');
-    expect(g.equip.weapon).toBe('long_sword');
+    expect(g.equip.right_hand).toBe('short_sword');
+    expect(g.inv.long_sword).toBe(1);
     g.craft('banded_shield');
-    expect(g.equip.shield).toBe('banded_shield');
+    expect(g.equip.left_hand).toBe('banded_shield');
+    expect(g.inv.banded_shield).toBe(0);
   });
   it('травы → большое зелье лечения', () => {
     const { g } = newGame(0);
@@ -407,7 +409,7 @@ describe('бой', () => {
   });
   it('щит блокирует и снижает урон', () => {
     const { g, r } = newGame(0);
-    g.equip.shield = 'wooden_shield';
+    g.equip.left_hand = 'wooden_shield';
     const m = g.mobs.find((x) => x.def.id === 'fire_slime')!;
     alone(g, m);
     standNear(g, m, 1);
@@ -427,15 +429,17 @@ describe('ремесло', () => {
     expect(g.inv.boards).toBe(3);
     expect(logs(g)).toContain('Вы распиливаете брёвна на доски.');
   });
-  it('щит: успех экипирует, второй продаётся торговцу', () => {
+  it('щит: первый сразу надевается, второй ложится в сумку', () => {
     const { g } = newGame(0);
     g.inv.boards = 10;
     g.craft('wooden_shield');
-    expect(g.equip.shield).toBe('wooden_shield');
+    expect(g.equip.left_hand).toBe('wooden_shield');
+    expect(logs(g).slice(0, 2)).toEqual(['Вы мастерите деревянный щит.', 'Вы надеваете: Деревянный щит.']);
     expect(g.inv.boards).toBe(5);
     g.craft('wooden_shield');
     expect(g.inv.boards).toBe(0);
-    expect(g.gold).toBe(8);
+    expect(g.inv.wooden_shield).toBe(1);
+    expect(g.gold).toBe(0);
     expect(g.canCraft('wooden_shield')).toBe(false);
   });
   it('провал теряет часть материалов', () => {
@@ -443,7 +447,7 @@ describe('ремесло', () => {
     g.inv.boards = 5;
     g.craft('wooden_shield');
     expect(g.inv.boards).toBe(3);
-    expect(g.equip.shield).toBeNull();
+    expect(g.equip.left_hand).toBeNull();
     expect(logs(g)).toContain('Щит треснул. Пропало: 2 доски.');
     g.inv.gel = 2;
     g.craft('potion_heal');

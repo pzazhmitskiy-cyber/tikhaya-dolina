@@ -19,5 +19,9 @@
 
   { "id": "iron_helmet", "name": "Железный шлем", "type": "armor", "slot": "head", "armor": 1, "durability": 60, "weight": 4, "npc_price": 20 },
   { "id": "chainmail", "name": "Кольчуга", "type": "armor", "slot": "body", "armor": 3, "durability": 80, "weight": 15, "npc_price": 50 },
+  { "id": "leather_belt", "name": "Кожаный пояс", "type": "belt", "slot": "belt", "quick_slots": 1, "durability": 40, "weight": 1, "npc_price": 6 },
+  { "id": "sturdy_belt", "name": "Добротный пояс", "type": "belt", "slot": "belt", "quick_slots": 2, "durability": 60, "weight": 1, "npc_price": 20 },
+  { "id": "master_belt", "name": "Мастерский пояс", "type": "belt", "slot": "belt", "quick_slots": 3, "durability": 80, "weight": 1, "npc_price": 50 },
+
   { "id": "iron_boots", "name": "Железные сапоги", "type": "armor", "slot": "feet", "armor": 1, "durability": 60, "weight": 5, "npc_price": 22 }
 ]

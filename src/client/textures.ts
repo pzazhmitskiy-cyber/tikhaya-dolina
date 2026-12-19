@@ -202,6 +202,28 @@ export function makeRock(scene: Phaser.Scene, ore = false): Anchored {
   });
 }
 
+/** Мешок с вещами на земле (выброшенное или не влезшее в сумку). */
+export function makeSack(scene: Phaser.Scene): Anchored {
+  return canvas(scene, 'sack', 28, 28, 14, 24, (c) => {
+    c.beginPath();
+    c.moveTo(-10, 0);
+    c.quadraticCurveTo(-13, -14, -4, -16);
+    c.lineTo(4, -16);
+    c.quadraticCurveTo(13, -14, 10, 0);
+    c.closePath();
+    c.fillStyle = '#b07a3c';
+    c.fill();
+    c.strokeStyle = OUT;
+    c.lineWidth = 2;
+    c.stroke();
+    // Завязка и горловина.
+    ell(c, 0, -17, 5, 2.5, '#8a5a2a');
+    c.fillStyle = '#5b2a4e';
+    c.fillRect(-5, -15, 10, 2);
+    ell(c, -4, -9, 3, 2, '#d4a05e');
+  });
+}
+
 /** Слизень. Злые (нападают сами) — с бровями. */
 export function makeSlime(scene: Phaser.Scene, key: string, color: string, angry: boolean): Anchored {
   return canvas(scene, key, 36, 32, 18, 29, (c) => {
