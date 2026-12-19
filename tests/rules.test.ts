@@ -7,7 +7,7 @@ import valleyRaw from '../data/maps/valley.tmj?raw';
 import { tilesets } from '../src/data';
 import { findPath } from '../src/rules/path';
 import { gainChance, skillStep, tryGain } from '../src/rules/skills';
-import { chopChance, craftChance, hitChance, damageBonus } from '../src/rules/formulas';
+import { blockChance, chopChance, craftChance, gatherChance, hitChance, damageBonus } from '../src/rules/formulas';
 import { plural } from '../src/rules/text';
 import { cheb } from '../src/rules/random';
 
@@ -130,7 +130,7 @@ describe('цепочки крафта', () => {
     expect(g.inv.iron_ore).toBe(0);
     expect(g.inv.iron_ingot).toBe(3);
     g.craft('pickaxe');
-    expect(g.inv.pickaxe).toBe(1);
+    expect(g.inv.pickaxe).toBe(2); // одна со старта, вторая выкована
     expect(g.equip.right_hand).toBe('short_sword'); // кирку не берём в руку вместо меча
   });
   it('длинный меч — в сумку (рука занята), окованный щит — сразу на пустую левую руку', () => {
@@ -151,10 +151,19 @@ describe('цепочки крафта', () => {
     g.craft('potion_heal_greater');
     expect(g.inv.potion_heal_greater).toBe(1);
   });
-  it('в панели только рецепты, материалы для которых уже можно добыть', () => {
+  it('в панели все рецепты: руду и травы теперь можно добыть', () => {
     const { g } = newGame(0);
-    expect(g.availableRecipes().map((r) => r.id)).toEqual(['boards', 'wooden_shield', 'potion_heal']);
+    expect(g.availableRecipes().map((r) => r.id)).toEqual(gameData.recipes.map((r) => r.id));
+    expect(g.obtainableItems().has('iron_ore')).toBe(true);
+    expect(g.obtainableItems().has('bloodwort')).toBe(true);
+  });
+  it('без рудных жил и трав на карте их рецептов нет', () => {
+    const map = { ...gameData.map, things: gameData.map.things.filter((t) => t.kind !== 'ore' && t.kind !== 'herb') };
+    const g = new Game({ ...gameData, map }, () => 0);
     expect(g.obtainableItems().has('iron_ore')).toBe(false);
+    expect(g.availableRecipes().some((r) => r.id === 'potion_heal_greater')).toBe(false);
+    expect(g.usedSkills()).not.toContain('mining');
+    expect(g.usedSkills()).not.toContain('herbalism');
   });
 });
 
@@ -333,7 +342,8 @@ describe('старт', () => {
     expect(g.inv.potion_heal).toBe(1);
     expect(g.player.hp).toBe(B.player.hp);
     expect(g.mobs.length).toBe(M.spawns.reduce((n, z) => n + z.count, 0));
-    expect(g.usedSkills()).toEqual(['sword', 'lumber', 'carp', 'alch']);
+    expect(g.inv.pickaxe).toBe(1);
+    expect(g.usedSkills()).toEqual(gameData.skills.map((s) => s.id)); // все 8 навыков в деле
   });
 });
 
@@ -490,5 +500,168 @@ describe('ходьба', () => {
     g.cancel();
     expect(g.player.path).toEqual([]);
     expect(g.target).toBeNull();
+  });
+});
+
+/** Ближайшие к старту рудная жила и куст трав. */
+function nearestOre(g: Game) {
+  const [sx, sy] = gameData.map.start;
+  return g.world.rocks.filter((k) => k.ore).sort((a, b) => cheb(a.x, a.y, sx, sy) - cheb(b.x, b.y, sx, sy))[0];
+}
+function nearestHerb(g: Game) {
+  const [sx, sy] = gameData.map.start;
+  return [...g.world.herbs].sort((a, b) => cheb(a.x, a.y, sx, sy) - cheb(b.x, b.y, sx, sy))[0];
+}
+
+describe('горное дело', () => {
+  it('у жилы запас руды из таблицы, у простого валуна руды нет', () => {
+    const { g } = newGame(0);
+    for (const k of g.world.rocks) {
+      if (k.ore) {
+        expect(k.max).toBeGreaterThanOrEqual(B.mining.vein_ore[0]);
+        expect(k.max).toBeLessThanOrEqual(B.mining.vein_ore[1]);
+      } else expect(k.max).toBe(0);
+    }
+  });
+  it('герой идёт к жиле, копает до пустой, жила восстанавливается', () => {
+    const { g, r } = newGame(0);
+    const k = nearestOre(g);
+    standNear(g, k, 3);
+    g.mine(k.id);
+    expect(g.target?.kind).toBe('rock');
+    run(g, 20);
+    expect(g.inv.iron_ore).toBe(k.max);
+    expect(k.left).toBe(0);
+    expect(g.target).toBeNull();
+    const text = logs(g);
+    expect(text).toContain('Вы откалываете кусок руды.');
+    expect(text).toContain('Жила иссякла. Руда нарастёт со временем.');
+    expect(g.skills.mining).toBeGreaterThan(0);
+    g.mine(k.id);
+    expect(logs(g)).toContain('Жила пуста. Руда нарастёт со временем.');
+    r.value = 0.99;
+    run(g, B.mining.vein_regrow_s + 1);
+    expect(k.left).toBe(k.max);
+  });
+  it('без кирки копать нельзя', () => {
+    const { g } = newGame(0);
+    g.inv.pickaxe = 0;
+    const k = nearestOre(g);
+    g.mine(k.id);
+    expect(g.target).toBeNull();
+    expect(logs(g)).toContain('Нужен инструмент: кирка.');
+  });
+  it('простой валун не копается', () => {
+    const { g } = newGame(0);
+    const k = g.world.rocks.find((x) => !x.ore)!;
+    g.mine(k.id);
+    expect(g.target).toBeNull();
+    expect(logs(g)).toContain('Простой валун, руды в нём нет.');
+  });
+  it('неудачный удар не даёт руды, но учит', () => {
+    const { g } = newGame(0.99);
+    const k = nearestOre(g);
+    standNear(g, k, 1);
+    g.mine(k.id);
+    run(g, 5);
+    expect(g.inv.iron_ore).toBe(0);
+    expect(k.left).toBe(k.max);
+    expect(logs(g)).toContain('Кирка высекает искры, но руда не поддаётся.');
+  });
+  it('шанс растёт с навыком', () => {
+    expect(gatherChance(0, B.mining)).toBe(B.mining.success_base);
+    expect(gatherChance(80, B.mining)).toBeGreaterThan(gatherChance(20, B.mining));
+  });
+  it('полная цепочка: руда из жилы → слитки → шлем на голове', () => {
+    const { g } = newGame(0);
+    for (const k of g.world.rocks.filter((x) => x.ore).slice(0, 3)) {
+      standNear(g, k, 1);
+      g.mine(k.id);
+      run(g, 15);
+    }
+    expect(g.inv.iron_ore).toBeGreaterThanOrEqual(8);
+    for (let i = 0; i < 4; i++) g.craft('iron_ingot');
+    expect(g.inv.iron_ingot).toBe(4);
+    g.craft('iron_helmet');
+    expect(g.equip.head).toBe('iron_helmet'); // голова была пустой — шлем надет сразу
+    expect(g.skills.smith).toBeGreaterThan(0);
+  });
+});
+
+describe('сбор трав', () => {
+  it('герой собирает травы, куст пустеет и отрастает', () => {
+    const { g, r } = newGame(0);
+    const h = nearestHerb(g);
+    expect(g.world.cells[h.y][h.x].herb).toBe(h);
+    standNear(g, h, 2);
+    g.pick(h.id);
+    run(g, 15);
+    expect(g.inv.bloodwort).toBe(h.max);
+    expect(h.left).toBe(0);
+    expect(g.target).toBeNull();
+    const text = logs(g);
+    expect(text).toContain('Вы срываете траву и кладёте в сумку.');
+    expect(text).toContain('Здесь больше нечего собирать. Травы отрастут.');
+    expect(g.skills.herbalism).toBeGreaterThan(0);
+    g.pick(h.id);
+    expect(logs(g)).toContain('Травы здесь уже собраны. Скоро отрастут.');
+    r.value = 0.99;
+    run(g, B.herbalism.bush_regrow_s + 1);
+    expect(h.left).toBe(h.max);
+  });
+  it('травы не мешают пройти', () => {
+    const { g } = newGame(0);
+    const h = nearestHerb(g);
+    expect(isFree(g.world, h.x, h.y)).toBe(true);
+  });
+  it('собранные травы → большое зелье лечения → лечит', () => {
+    const { g } = newGame(0);
+    for (const h of g.world.herbs.slice(0, 3)) {
+      standNear(g, h, 1);
+      g.pick(h.id);
+      run(g, 10);
+    }
+    expect(g.inv.bloodwort).toBeGreaterThanOrEqual(3);
+    g.inv.gel = 1;
+    g.craft('potion_heal_greater');
+    expect(g.inv.potion_heal_greater).toBe(1);
+    g.player.hp = 1;
+    g.useItem('potion_heal_greater');
+    expect(g.player.hp).toBe(1 + g.item('potion_heal_greater').heal!);
+  });
+});
+
+describe('защита', () => {
+  function shieldFight(rng: number, defense: number) {
+    const { g, r } = newGame(rng);
+    g.equip.left_hand = 'wooden_shield';
+    g.skills.defense = defense;
+    const m = g.mobs.find((x) => x.def.id === 'fire_slime')!;
+    alone(g, m);
+    standNear(g, m, 1);
+    run(g, 1);
+    return { g, r };
+  }
+  it('навык защиты растёт от попыток блока', () => {
+    const { g } = shieldFight(0, 0);
+    expect(g.skills.defense).toBeGreaterThan(0);
+  });
+  it('без щита навык защиты не растёт', () => {
+    const { g } = newGame(0);
+    const m = g.mobs.find((x) => x.def.id === 'fire_slime')!;
+    alone(g, m);
+    standNear(g, m, 1);
+    run(g, 1);
+    expect(g.skills.defense).toBe(0);
+    expect(g.player.hp).toBeLessThan(B.player.hp);
+  });
+  it('высокий навык защиты блокирует чаще', () => {
+    // 0.3: щит даёт 0.2 — новичок не закрылся; мастер (0.2 + 100/400 = 0.45) закрылся.
+    const novice = shieldFight(0.3, 0).g;
+    expect(novice.player.hp).toBeLessThan(B.player.hp);
+    const master = shieldFight(0.3, 100).g;
+    expect(master.player.hp).toBe(B.player.hp);
+    expect(logs(master)).toContain('Вы блокируете удар щитом.');
+    expect(blockChance(0.2, 100, B.defense)).toBeCloseTo(0.45);
   });
 });

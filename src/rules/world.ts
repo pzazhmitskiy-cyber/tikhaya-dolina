@@ -19,12 +19,27 @@ export interface Tree {
   scale: number;
 }
 
-export interface Rock {
-  kind: 'rock';
+/** Добываемое место, которое иссякает и со временем восстанавливается: рудная жила, куст трав. */
+export interface Node {
+  id: number;
   x: number;
   y: number;
-  /** Рудная жила (добыча появится вместе с горным делом). */
+  /** Сколько ещё можно добыть. */
+  left: number;
+  max: number;
+  /** Сколько секунд осталось до восстановления. */
+  regrow: number;
+}
+
+export interface Rock extends Node {
+  kind: 'rock';
+  /** Рудная жила. У простого валуна left и max равны 0. */
   ore: boolean;
+}
+
+/** Травы на клетке. Не мешают пройти. */
+export interface Herb extends Node {
+  kind: 'herb';
 }
 
 export interface House {
@@ -40,8 +55,8 @@ export interface Cell {
   shade: number;
   /** Цветы на траве (номер цвета) — только для отрисовки. */
   flower: number | null;
-  /** Травы на клетке (сбор появится позже). Не мешают пройти. */
-  herb: boolean;
+  /** Травы на клетке. Не мешают пройти. */
+  herb: Herb | null;
 }
 
 export interface World {
@@ -49,6 +64,7 @@ export interface World {
   cells: Cell[][];
   trees: Tree[];
   rocks: Rock[];
+  herbs: Herb[];
 }
 
 /**
@@ -62,7 +78,7 @@ export function buildWorld(map: MapDef, def: WorldDef, balance: Balance, rng: Rn
   const cells: Cell[][] = [];
   for (let y = 0; y < N; y++) {
     cells[y] = [];
-    for (let x = 0; x < N; x++) cells[y][x] = { ground: map.ground[y][x], obj: null, shade: R(), flower: null, herb: false };
+    for (let x = 0; x < N; x++) cells[y][x] = { ground: map.ground[y][x], obj: null, shade: R(), flower: null, herb: null };
   }
   for (const h of map.houses) {
     const obj: House = { kind: 'house', name: h.name };
@@ -70,6 +86,7 @@ export function buildWorld(map: MapDef, def: WorldDef, balance: Balance, rng: Rn
   }
   const trees: Tree[] = [];
   const rocks: Rock[] = [];
+  const herbs: Herb[] = [];
   for (const t of map.things) {
     const c = cells[t.y][t.x];
     if (c.obj) continue; // дом важнее
@@ -79,13 +96,20 @@ export function buildWorld(map: MapDef, def: WorldDef, balance: Balance, rng: Rn
       c.obj = tree;
       trees.push(tree);
     } else if (t.kind === 'rock' || t.kind === 'ore') {
-      const k: Rock = { kind: 'rock', x: t.x, y: t.y, ore: t.kind === 'ore' };
+      const ore = t.kind === 'ore';
+      const max = ore ? randInt(rng, balance.mining.vein_ore[0], balance.mining.vein_ore[1]) : 0;
+      const k: Rock = { kind: 'rock', id: rocks.length, x: t.x, y: t.y, ore, left: max, max, regrow: 0 };
       c.obj = k;
       rocks.push(k);
-    } else if (t.kind === 'herb') c.herb = true;
+    } else if (t.kind === 'herb') {
+      const max = randInt(rng, balance.herbalism.bush_herbs[0], balance.herbalism.bush_herbs[1]);
+      const h: Herb = { kind: 'herb', id: herbs.length, x: t.x, y: t.y, left: max, max, regrow: 0 };
+      c.herb = h;
+      herbs.push(h);
+    }
     else c.flower = Math.floor(R() * 4);
   }
-  return { size: N, cells, trees, rocks };
+  return { size: N, cells, trees, rocks, herbs };
 }
 
 export function inBounds(w: World, x: number, y: number): boolean {

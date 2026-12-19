@@ -7,7 +7,7 @@
   { "id": "gel", "name": "Слизь", "type": "resource", "weight": 0.5, "npc_price": 2, "forms": ["слизь", "слизи", "слизи"] },
 
   { "id": "potion_heal", "name": "Зелье лечения", "type": "consumable", "heal": 25, "weight": 0.5, "npc_price": 8, "forms": ["зелье лечения", "зелья лечения", "зелий лечения"] },
-  { "id": "potion_heal_greater", "name": "Большое зелье лечения", "type": "consumable", "heal": 45, "weight": 0.5, "npc_price": 20, "forms": ["большое зелье лечения", "больших зелья лечения", "больших зелий лечения"] },
+  { "id": "potion_heal_greater", "name": "Большое зелье лечения", "type": "consumable", "heal": 30, "weight": 0.5, "npc_price": 20, "forms": ["большое зелье лечения", "больших зелья лечения", "больших зелий лечения"] },
 
   { "id": "short_sword", "name": "Короткий меч", "type": "weapon", "slot": "right_hand", "dmg": [3, 6], "durability": 50, "weight": 5, "npc_price": 15 },
   { "id": "long_sword", "name": "Длинный меч", "type": "weapon", "slot": "right_hand", "dmg": [5, 9], "durability": 70, "weight": 6, "npc_price": 40 },

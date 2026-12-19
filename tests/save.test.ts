@@ -108,6 +108,19 @@ describe('сохранение переживает смену таблиц и �
     if (r.ok) expect(r.notes.length).toBe(2);
   });
 
+  it('сохранение без кирки получает её обратно, кованые вещи остаются', () => {
+    const s = makeSave(played());
+    delete s.inv.pickaxe; // сохранено до появления горного дела
+    s.inv.iron_helmet = 1;
+    const g = newGame();
+    applySave(g, s);
+    expect(g.inv.pickaxe).toBe(1);
+    expect(g.inv.iron_helmet).toBe(1);
+    const again = newGame();
+    applySave(again, makeSave(g));
+    expect(again.inv.pickaxe).toBe(1); // вторую не выдаём
+  });
+
   it('несуществующее снаряжение заменяется стартовым', () => {
     const s = makeSave(played());
     s.equip.right_hand = 'golden_axe';

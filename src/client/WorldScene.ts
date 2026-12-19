@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import type { Game, GameEvent, FloatKind, Mob, Pile } from '../rules/game';
-import type { Tree } from '../rules/world';
+import { targetPos, type Game, type GameEvent, type FloatKind, type Mob, type Pile } from '../rules/game';
+import type { Herb, Rock, Tree } from '../rules/world';
 
 import { SPRITE_RES, iso, tileAt } from './iso';
-import { makeGround, makeRock, makeSack, makeSlime, makeStump, makeTrees, type Anchored } from './textures';
+import { makeGround, makeHerb, makeRock, makeSack, makeSlime, makeStump, makeTrees, type Anchored } from './textures';
 import knightUrl from '../../art/sprites/colonist.png';
 import houseUrl from '../../art/sprites/townhall.png';
 import treeRed from '../../art/sprites/tree_red.png';
@@ -49,6 +49,8 @@ interface TreeView {
 export class WorldScene extends Phaser.Scene {
   private time_ = 0;
   private trees: TreeView[] = [];
+  private veins: { rock: Rock; img: Phaser.GameObjects.Image; full: Anchored; empty: Anchored }[] = [];
+  private herbs: { herb: Herb; img: Phaser.GameObjects.Image }[] = [];
   private mobs: MobView[] = [];
   private piles = new Map<number, PileView>();
   private sack!: Anchored;
@@ -120,7 +122,14 @@ export class WorldScene extends Phaser.Scene {
       const [sx, sy] = iso(k.x, k.y);
       this.add.ellipse(sx, sy + 2, 32, 12, 0x000000, 0.22).setDepth(-97);
       const a = k.ore ? ore : rock;
-      this.add.image(sx, sy, a.key).setOrigin(a.ox, a.oy).setDepth(k.x + k.y);
+      const img = this.add.image(sx, sy, a.key).setOrigin(a.ox, a.oy).setDepth(k.x + k.y);
+      if (k.ore) this.veins.push({ rock: k, img, full: ore, empty: rock });
+    }
+    const herb = makeHerb(this);
+    for (const h of w.herbs) {
+      const [sx, sy] = iso(h.x, h.y);
+      const img = this.add.image(sx, sy, herb.key).setOrigin(herb.ox, herb.oy).setDepth(h.x + h.y - 0.5);
+      this.herbs.push({ herb: h, img });
     }
 
     // Дома: ратуша low poly на 3×3 клетки, нижний угол фундамента — в нижнем углу участка.
@@ -168,7 +177,7 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.setZoom((this.scale.width / dpr < 600 ? 0.85 : 1.15) * dpr);
   }
 
-  /** Клик: монстр → атаковать, кучка вещей → поднять, дерево → рубить, земля → идти. */
+  /** Клик: монстр → атаковать, кучка вещей → поднять, дерево → рубить, жила → копать, травы → собирать, земля → идти. */
   private click(pointer: Phaser.Input.Pointer) {
     const g = this.game_;
     const { x: wx, y: wy } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -204,7 +213,19 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     if (bt) return g.chop(bt.id);
+    let br: Rock | null = null;
+    bk = -1;
+    for (const k of g.world.rocks) {
+      const [sx, sy] = iso(k.x, k.y);
+      if (Math.hypot(wx - sx, wy - (sy - 7)) < 18 && k.x + k.y > bk) {
+        br = k;
+        bk = k.x + k.y;
+      }
+    }
+    if (br) return g.mine(br.id);
     const [tx, ty] = tileAt(wx, wy);
+    const h = g.world.cells[ty]?.[tx]?.herb;
+    if (h && h.left > 0) return g.pick(h.id);
     g.walkTo(tx, ty);
   }
 
@@ -271,7 +292,7 @@ export class WorldScene extends Phaser.Scene {
     }
     const tg = g.target;
     if (tg) {
-      const o = tg.kind === 'mob' ? tg.mob : tg.kind === 'tree' ? tg.tree : tg.pile;
+      const o = targetPos(tg);
       const [sx, sy] = iso(o.x, o.y);
       this.overlay.lineStyle(2, 0xffd84d, 1);
       this.overlay.strokeEllipse(sx, sy + 1, 44, 20);
@@ -283,6 +304,13 @@ export class WorldScene extends Phaser.Scene {
       if (v.img.texture.key !== a.key) v.img.setTexture(a.key);
       v.img.setOrigin(a.ox, a.oy).setScale(v.tree.logs > 0 ? v.tree.scale / SPRITE_RES.tree : 1);
     }
+
+    // Жилы: пустая выглядит как простой валун. Собранные травы прячутся.
+    for (const v of this.veins) {
+      const a = v.rock.left > 0 ? v.full : v.empty;
+      if (v.img.texture.key !== a.key) v.img.setTexture(a.key).setOrigin(a.ox, a.oy);
+    }
+    for (const v of this.herbs) v.img.setVisible(v.herb.left > 0);
 
     this.drawPiles();
 

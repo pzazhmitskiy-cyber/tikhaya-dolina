@@ -152,20 +152,6 @@ function drawCell(c: Ctx, x: number, y: number, g: Cell) {
       c.fill();
     }
   }
-  if (g.herb) {
-    c.strokeStyle = '#3f7a2a';
-    c.lineWidth = 2;
-    c.beginPath();
-    for (const a of [-6, 0, 6]) {
-      c.moveTo(sx + a, sy + 3);
-      c.lineTo(sx + a * 1.4, sy - 8);
-    }
-    c.stroke();
-    for (const a of [-8, 0, 8]) {
-      circ(c, sx + a, sy - 10, 3.5, OUT);
-      circ(c, sx + a, sy - 10, 2.6, '#c99bff');
-    }
-  }
 }
 
 /** Деревья low poly из art/sprites/tree_*.png (загружены в preload). */
@@ -199,6 +185,24 @@ export function makeRock(scene: Phaser.Scene, ore = false): Anchored {
         circ(c, a, b, 2.6, OUT);
         circ(c, a, b, 1.8, '#e07b2c');
       }
+  });
+}
+
+/** Кустик трав (кровохлёбка): прячется, когда собран. */
+export function makeHerb(scene: Phaser.Scene): Anchored {
+  return canvas(scene, 'herb', 28, 22, 14, 18, (c) => {
+    c.strokeStyle = '#3f7a2a';
+    c.lineWidth = 2;
+    c.beginPath();
+    for (const a of [-6, 0, 6]) {
+      c.moveTo(a, 3);
+      c.lineTo(a * 1.4, -8);
+    }
+    c.stroke();
+    for (const a of [-8, 0, 8]) {
+      circ(c, a, -10, 3.5, OUT);
+      circ(c, a, -10, 2.6, '#c99bff');
+    }
   });
 }
 

@@ -36,7 +36,15 @@ export class Hud {
   ) {
     this.setupRestart(restart);
     const craft = $('craft');
+    let lastSkill = '';
     for (const r of game.availableRecipes()) {
+      // Подзаголовок над рецептами каждого навыка: «Плотничество», «Кузнечное дело», «Алхимия».
+      if (r.skill !== lastSkill) {
+        lastSkill = r.skill;
+        const h = document.createElement('h3');
+        h.textContent = game.data.skills.find((s) => s.id === r.skill)?.name ?? r.skill;
+        craft.appendChild(h);
+      }
       const res = game.item(r.result);
       const needs = Object.entries(r.needs)
         .map(([id, n]) => {

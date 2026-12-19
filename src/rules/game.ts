@@ -1,10 +1,10 @@
-import type { GameData, ItemDef, MobDef, RecipeDef, Area, Slot, Stat } from './types';
+import type { GameData, GatherCfg, ItemDef, MobDef, RecipeDef, Area, Slot, Stat } from './types';
 import { cheb, randInt, type Rng } from './random';
-import { buildWorld, isFree, inBounds, type World, type Tree } from './world';
+import { buildWorld, isFree, inBounds, type World, type Tree, type Rock, type Herb } from './world';
 import { regionAt } from './tiled';
 import { findPath, type Step } from './path';
 import { tryGain } from './skills';
-import { chopChance, craftChance, damageBonus, hitChance } from './formulas';
+import { blockChance, chopChance, craftChance, damageBonus, gatherChance, hitChance } from './formulas';
 import { plural } from './text';
 import {
   carriedWeight,
@@ -70,7 +70,34 @@ export interface Pile {
   items: Record<string, number>;
 }
 
-export type Target = { kind: 'mob'; mob: Mob } | { kind: 'tree'; tree: Tree } | { kind: 'pile'; pile: Pile } | null;
+export type Target =
+  | { kind: 'mob'; mob: Mob }
+  | { kind: 'tree'; tree: Tree }
+  | { kind: 'rock'; rock: Rock }
+  | { kind: 'herb'; herb: Herb }
+  | { kind: 'pile'; pile: Pile }
+  | null;
+
+/** Клетка, к которой идёт герой: монстр, дерево, жила, травы или кучка вещей. */
+export function targetPos(t: Exclude<Target, null>): { x: number; y: number } {
+  return t.kind === 'mob' ? t.mob : t.kind === 'tree' ? t.tree : t.kind === 'rock' ? t.rock : t.kind === 'herb' ? t.herb : t.pile;
+}
+
+/** Тексты горного дела и сбора трав. */
+const GATHER_TEXT = {
+  rock: {
+    ok: 'Вы откалываете кусок руды.',
+    fail: 'Кирка высекает искры, но руда не поддаётся.',
+    empty: 'Жила иссякла. Руда нарастёт со временем.',
+    wait: 'Жила пуста. Руда нарастёт со временем.',
+  },
+  herb: {
+    ok: 'Вы срываете траву и кладёте в сумку.',
+    fail: 'Стебель сломался, трава испорчена.',
+    empty: 'Здесь больше нечего собирать. Травы отрастут.',
+    wait: 'Травы здесь уже собраны. Скоро отрастут.',
+  },
+};
 
 /** Названия слотов для журнала и панели. */
 export const SLOT_NAMES: Record<Slot, string> = {
@@ -218,6 +245,46 @@ export class Game {
     }
     this.target = { kind: 'tree', tree: t };
     this.player.path = [];
+  }
+
+  /** Копать руду в жиле. Нужна кирка. */
+  mine(rockId: number): void {
+    const k = this.world.rocks[rockId];
+    if (!k) return;
+    if (!k.ore) {
+      this.log('Простой валун, руды в нём нет.', 'sys');
+      return;
+    }
+    const tool = this.data.balance.mining.tool;
+    if (tool && !this.hasTool(tool)) {
+      this.log(`Нужен инструмент: ${this.item(tool).name.toLowerCase()}.`, 'sys');
+      return;
+    }
+    if (k.left <= 0) {
+      this.log(GATHER_TEXT.rock.wait, 'sys');
+      return;
+    }
+    this.target = { kind: 'rock', rock: k };
+    this.player.path = [];
+  }
+
+  /** Собирать травы на клетке. */
+  pick(herbId: number): void {
+    const h = this.world.herbs[herbId];
+    if (!h) return;
+    if (h.left <= 0) {
+      this.log(GATHER_TEXT.herb.wait, 'sys');
+      return;
+    }
+    this.target = { kind: 'herb', herb: h };
+    this.player.path = [];
+  }
+
+  /**
+   * Есть ли у героя инструмент: в сумке или в правой руке.
+   */
+  hasTool(id: string): boolean {
+    return (this.inv[id] ?? 0) > 0 || this.equip.right_hand === id;
   }
 
   cancel(): void {
@@ -454,6 +521,11 @@ export class Game {
         t.regrow -= dt;
         if (t.regrow <= 0) t.logs = t.max;
       }
+    for (const n of [...this.world.rocks, ...this.world.herbs])
+      if (n.max > 0 && n.left <= 0) {
+        n.regrow -= dt;
+        if (n.regrow <= 0) n.left = n.max;
+      }
   }
 
   /** Сумка стала тяжёлой или снова лёгкой — пишем в журнал. */
@@ -516,14 +588,15 @@ export class Game {
     const tg = this.target;
     const speed = B.player.speed * speedFactor(this.load(), B.bag);
     if (tg) {
-      if (
+      const gone =
         (tg.kind === 'mob' && tg.mob.dead) ||
         (tg.kind === 'tree' && tg.tree.logs <= 0) ||
-        (tg.kind === 'pile' && !this.piles.includes(tg.pile))
-      )
-        this.target = null;
+        (tg.kind === 'rock' && tg.rock.left <= 0) ||
+        (tg.kind === 'herb' && tg.herb.left <= 0) ||
+        (tg.kind === 'pile' && !this.piles.includes(tg.pile));
+      if (gone) this.target = null;
       else {
-        const o = tg.kind === 'mob' ? tg.mob : tg.kind === 'tree' ? tg.tree : tg.pile;
+        const o = targetPos(tg);
         const tx = Math.round(o.x);
         const ty = Math.round(o.y);
         const px = Math.round(p.x);
@@ -533,7 +606,12 @@ export class Game {
           if (tg.kind === 'pile') this.takePile(tg.pile);
           else {
             p.face = tx - ty - (px - py) >= 0 ? 1 : -1;
-            if (p.cd <= 0) tg.kind === 'mob' ? this.hit(tg.mob) : this.chopOnce(tg.tree);
+            if (p.cd <= 0) {
+              if (tg.kind === 'mob') this.hit(tg.mob);
+              else if (tg.kind === 'tree') this.chopOnce(tg.tree);
+              else if (tg.kind === 'rock') this.gatherOnce('rock', tg.rock);
+              else this.gatherOnce('herb', tg.herb);
+            }
           }
         } else if (speed <= 0) {
           this.logStuck();
@@ -574,6 +652,34 @@ export class Game {
     }
   }
 
+  /** Один удар киркой по жиле или одна попытка сорвать траву. */
+  private gatherOnce(kind: 'rock' | 'herb', n: Rock | Herb): void {
+    const B = this.data.balance;
+    const cfg: GatherCfg = kind === 'rock' ? B.mining : B.herbalism;
+    const T = GATHER_TEXT[kind];
+    const p = this.player;
+    if (cfg.tool && !this.hasTool(cfg.tool)) {
+      this.log(`Нужен инструмент: ${this.item(cfg.tool).name.toLowerCase()}.`, 'sys');
+      this.target = null;
+      return;
+    }
+    p.cd = kind === 'rock' ? B.mining.dig_cd : B.herbalism.pick_cd;
+    if (kind === 'rock') this.events.push({ type: 'swing' });
+    if (this.rng() < gatherChance(this.skills[cfg.skill] ?? 0, cfg)) {
+      n.left--;
+      if (this.give(cfg.item, 1)) {
+        this.log(T.ok, 'good');
+        this.float(p, `+${this.count(cfg.item, 1)}`, 'loot');
+      }
+    } else this.log(T.fail);
+    this.useSkill(cfg.skill);
+    if (n.left <= 0) {
+      this.log(T.empty, 'sys');
+      n.regrow = kind === 'rock' ? B.mining.vein_regrow_s : B.herbalism.bush_regrow_s;
+      this.target = null;
+    }
+  }
+
   private hit(m: Mob): void {
     const C = this.data.balance.combat;
     const p = this.player;
@@ -610,10 +716,16 @@ export class Game {
     m.cd = m.def.attack_cd;
     if (this.rng() < C.mob_hit_chance) {
       const gear = this.gear();
-      if (gear.block > 0 && this.rng() < gear.block) {
-        this.log('Вы блокируете удар щитом.', 'sys');
-        this.float(p, 'блок', 'block');
-        return;
+      if (gear.block > 0) {
+        const D = this.data.balance.defense;
+        const blocked = this.rng() < blockChance(gear.block, this.skills[D.skill] ?? 0, D);
+        // Навык защиты растёт от каждой попытки закрыться щитом.
+        this.useSkill(D.skill);
+        if (blocked) {
+          this.log('Вы блокируете удар щитом.', 'sys');
+          this.float(p, 'блок', 'block');
+          return;
+        }
       }
       const d = Math.max(C.min_dmg, randInt(this.rng, m.def.dmg[0], m.def.dmg[1]) - gear.armor);
       p.hp -= d;
@@ -706,12 +818,13 @@ export class Game {
 
   /**
    * Предметы, которые в нынешнем мире можно раздобыть: стартовые, добыча с монстров,
-   * брёвна с деревьев и всё, что из этого крафтится. Руда и травы попадут сюда сами,
-   * когда появятся горное дело и сбор трав.
+   * брёвна с деревьев, руда из жил, травы и всё, что из этого крафтится.
    */
   obtainableItems(): Set<string> {
     const B = this.data.balance;
     const got = new Set<string>([B.lumber.item, ...Object.keys(B.player.start_items)]);
+    if (this.world.rocks.some((k) => k.ore)) got.add(B.mining.item);
+    if (this.world.herbs.length) got.add(B.herbalism.item);
     for (const m of this.data.mobs) for (const id of Object.keys(m.loot)) if (id !== 'gold') got.add(id);
     for (let changed = true; changed; ) {
       changed = false;
@@ -733,7 +846,9 @@ export class Game {
   /** Навыки, которые сейчас где-то используются (их показываем в панели). */
   usedSkills(): string[] {
     const B = this.data.balance;
-    const used = new Set([B.combat.skill, B.lumber.skill, ...this.availableRecipes().map((r) => r.skill)]);
+    const used = new Set([B.combat.skill, B.defense.skill, B.lumber.skill, ...this.availableRecipes().map((r) => r.skill)]);
+    if (this.world.rocks.some((k) => k.ore)) used.add(B.mining.skill);
+    if (this.world.herbs.length) used.add(B.herbalism.skill);
     return this.data.skills.filter((s) => used.has(s.id)).map((s) => s.id);
   }
 

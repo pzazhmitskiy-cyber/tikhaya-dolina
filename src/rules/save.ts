@@ -164,6 +164,14 @@ export function applySave(g: Game, raw: unknown): LoadResult {
       notes.push(`выдано стартовое: ${id}`);
     }
 
+  // Стартовые инструменты (кирка) выдаём заново, если их нет: иначе старое сохранение
+  // застрянет без кирки, а выковать её не из чего. Пока инструменты не ломаются, потерять их нельзя.
+  for (const [id, n] of Object.entries(g.data.balance.player.start_items))
+    if (itemIds.get(id)?.type === 'tool' && !g.hasTool(id)) {
+      g.inv[id] = n;
+      notes.push(`выдан стартовый инструмент ${id}`);
+    }
+
   // Место и здоровье.
   const p = g.player;
   if (isObj(s.player)) {

@@ -10,7 +10,8 @@
     },
     "start_items": {
       "potion_heal": 1,
-      "leather_belt": 1
+      "leather_belt": 1,
+      "pickaxe": 1
     },
     "death_keep_share": {
       "logs": 0.5
@@ -47,6 +48,7 @@
   "mining": {
     "skill": "mining",
     "item": "iron_ore",
+    "tool": "pickaxe",
     "dig_cd": 1.8,
     "success_base": 0.3,
     "success_skill_divisor": 160,
@@ -67,6 +69,10 @@
       3
     ],
     "bush_regrow_s": 60
+  },
+  "defense": {
+    "skill": "defense",
+    "block_skill_divisor": 400
   },
   "crafting": {
     "success_base": 0.6,

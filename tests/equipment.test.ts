@@ -53,7 +53,7 @@ describe('вес сумки: расчёты', () => {
   it('надетое тоже весит', () => {
     const { g } = newGame();
     const w = g.weight();
-    expect(w).toBe(5 /* меч */ + 0.5 /* зелье */ + 1 /* пояс в сумке */);
+    expect(w).toBe(5 /* меч */ + 0.5 /* зелье */ + 1 /* пояс в сумке */ + 5 /* кирка */);
     g.equipItem('leather_belt');
     expect(g.weight()).toBe(w);
     g.unequip('right_hand');
@@ -124,6 +124,7 @@ describe('перегруз в игре', () => {
   it('кучку можно поднять: подходим и берём, сколько влезет', () => {
     const { g } = newGame();
     noMobs(g);
+    g.inv.pickaxe = 0; // ровный счёт веса: без кирки
     g.inv.logs = 10;
     g.dropItem('logs');
     expect(g.inv.logs).toBe(0);

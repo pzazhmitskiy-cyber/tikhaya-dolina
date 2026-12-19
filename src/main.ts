@@ -21,7 +21,7 @@ async function start() {
   // Для автопроверок в режиме разработки.
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;
   game.log('Добро пожаловать в Тихую долину.', 'sys');
-  game.log('Нарубите брёвен на щит, а слизь пустите на зелья.', 'sys');
+  game.log('Нарубите брёвен на щит, а слизь пустите на зелья. Кирка в сумке: руда ждёт на Каменистом склоне.', 'sys');
   if (dropped && 'map' in dropped) game.log(`Карта из файла «${dropped.name}». Обычная вернётся, если закрыть вкладку.`, 'good');
   if (dropped && 'error' in dropped) game.log(`Карта «${dropped.name}» не загрузилась: ${dropped.error}`, 'bad');
   const saving = setupSaving(game);
