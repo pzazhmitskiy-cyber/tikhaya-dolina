@@ -1,0 +1,72 @@
+{
+  "player": {
+    "name": "Сэр Пончик",
+    "hp": 40,
+    "speed": 3.6,
+    "regen_every_s": 3,
+    "regen_amount": 1,
+    "weapon": "short_sword",
+    "start_items": {
+      "potion_heal": 1
+    },
+    "death_keep_share": {
+      "logs": 0.5
+    }
+  },
+  "combat": {
+    "skill": "sword",
+    "attack_cd": 1.3,
+    "hit_base": 0.45,
+    "hit_skill_divisor": 200,
+    "dmg_bonus_skill_step": 15,
+    "mob_hit_chance": 0.55,
+    "min_dmg": 1
+  },
+  "lumber": {
+    "chop_cd": 1.6,
+    "success_base": 0.35,
+    "tree_logs": [
+      3,
+      5
+    ],
+    "tree_regrow_s": 45,
+    "skill": "lumber",
+    "success_skill_divisor": 160
+  },
+  "crafting": {
+    "success_base": 0.6,
+    "difficulty_divisor": 100,
+    "success_skill_divisor": 120
+  },
+  "skill_gain": {
+    "max": 100,
+    "chance_min": 0.15,
+    "chance_scale": 0.5,
+    "steps": [
+      {
+        "below": 30,
+        "inc": 0.3
+      },
+      {
+        "below": 60,
+        "inc": 0.2
+      },
+      {
+        "below": 101,
+        "inc": 0.1
+      }
+    ]
+  },
+  "mob_ai": {
+    "walk_speed": 1.3,
+    "chase_speed": 2.6,
+    "forget_distance": 12,
+    "repath_s": 0.6,
+    "idle_s": [
+      2,
+      5
+    ],
+    "wander_step": 2,
+    "spawn_min_distance": 4
+  }
+}
