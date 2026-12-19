@@ -13,6 +13,69 @@
 
 Размеры в игре: герой и NPC ~60–80 px в высоту, дом на 3×3 тайла, иконка 32×32, тайл земли 2:1 (ромб).
 
+## 0. Референсы стиля (сначала выбрать стиль)
+
+Без `--sref`: эти промпты как раз нужны, чтобы сделать новые референсы. Для каждого стиля пара: колонист и кусок Первого Причала. Удачную пару кладём в `art/source/` вместо `knight.png` и `town.png`, и все промпты ниже подхватят новый стиль.
+
+### 1. Хай-бит пиксель-арт (как сейчас, но чище)
+**Колонист**
+```
+a young colonist settler in a burgundy hooded cloak, ochre linen shirt, teal scarf, leather boots, iron hatchet on the shoulder, travel satchel, full body, standing, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, readable silhouette, plain flat solid white background, hi-bit pixel art, crisp pixels, flat shading, bold dark brown outline, limited 24-color palette, no dithering --ar 1:1 --v 7 --raw --stylize 50 --no scenery, text, realistic, photo
+```
+**Первый Причал**
+```
+a small colonial harbor village at a river mouth in an endless autumn, wooden pier with a moored galleon, half-timbered cottages with red tiled roofs, a stone town hall with a bell tower, striped market stalls, cobblestone square, golden and crimson maple trees, teal river, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, hi-bit pixel art, crisp pixels, flat shading, bold dark brown outline, limited 24-color palette, no dithering --ar 16:9 --v 7 --raw --stylize 50 --no text, letters, realistic, photo
+```
+
+### 2. Ретро-пиксель 16 бит (крупнее пиксель, проще)
+**Колонист**
+```
+a young colonist settler in a burgundy hooded cloak, ochre linen shirt, teal scarf, leather boots, iron hatchet on the shoulder, travel satchel, full body, standing, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, readable silhouette, plain flat solid white background, 16-bit retro pixel art, chunky large pixels, very simple shapes, limited 16-color palette, bold dark outline --ar 1:1 --v 7 --raw --stylize 30 --no scenery, text, realistic, photo
+```
+**Первый Причал**
+```
+a small colonial harbor village at a river mouth in an endless autumn, wooden pier with a moored galleon, half-timbered cottages with red tiled roofs, a stone town hall with a bell tower, striped market stalls, cobblestone square, golden and crimson maple trees, teal river, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, 16-bit retro pixel art, chunky large pixels, very simple shapes, limited 16-color palette, bold dark outline --ar 16:9 --v 7 --raw --stylize 30 --no text, letters, realistic, photo
+```
+
+### 3. Рисованный мультяшный (ручная покраска)
+**Колонист**
+```
+a young colonist settler in a burgundy hooded cloak, ochre linen shirt, teal scarf, leather boots, iron hatchet on the shoulder, travel satchel, full body, standing, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, readable silhouette, plain flat solid white background, hand-painted stylized cartoon game art, painterly brush texture, chunky exaggerated proportions, warm rim light, soft dark outline --ar 1:1 --v 7 --stylize 150 --no scenery, text, realistic, photo
+```
+**Первый Причал**
+```
+a small colonial harbor village at a river mouth in an endless autumn, wooden pier with a moored galleon, half-timbered cottages with red tiled roofs, a stone town hall with a bell tower, striped market stalls, cobblestone square, golden and crimson maple trees, teal river, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, hand-painted stylized cartoon game art, painterly brush texture, chunky exaggerated proportions, warm rim light, soft dark outline --ar 16:9 --v 7 --stylize 150 --no text, letters, realistic, photo
+```
+
+### 4. Плоский cel-shading с толстым контуром
+**Колонист**
+```
+a young colonist settler in a burgundy hooded cloak, ochre linen shirt, teal scarf, leather boots, iron hatchet on the shoulder, travel satchel, full body, standing, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, readable silhouette, plain flat solid white background, flat cel-shaded cartoon game art, clean vector-like shapes, two-tone shading, thick dark outline, bright cozy colors --ar 1:1 --v 7 --stylize 100 --no scenery, text, realistic, photo
+```
+**Первый Причал**
+```
+a small colonial harbor village at a river mouth in an endless autumn, wooden pier with a moored galleon, half-timbered cottages with red tiled roofs, a stone town hall with a bell tower, striped market stalls, cobblestone square, golden and crimson maple trees, teal river, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, flat cel-shaded cartoon game art, clean vector-like shapes, two-tone shading, thick dark outline, bright cozy colors --ar 16:9 --v 7 --stylize 100 --no text, letters, realistic, photo
+```
+
+### 5. Мягкая акварель, как книжка-сказка
+**Колонист**
+```
+a young colonist settler in a burgundy hooded cloak, ochre linen shirt, teal scarf, leather boots, iron hatchet on the shoulder, travel satchel, full body, standing, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, readable silhouette, plain flat solid white background, soft watercolor storybook illustration, gentle ink linework, paper texture, muted warm colors, cozy and calm --ar 1:1 --v 7 --stylize 200 --no scenery, text, realistic, photo
+```
+**Первый Причал**
+```
+a small colonial harbor village at a river mouth in an endless autumn, wooden pier with a moored galleon, half-timbered cottages with red tiled roofs, a stone town hall with a bell tower, striped market stalls, cobblestone square, golden and crimson maple trees, teal river, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, soft watercolor storybook illustration, gentle ink linework, paper texture, muted warm colors, cozy and calm --ar 16:9 --v 7 --stylize 200 --no text, letters, realistic, photo
+```
+
+### 6. Игрушечная диорама (мягкое 3D, глина)
+**Колонист**
+```
+a young colonist settler in a burgundy hooded cloak, ochre linen shirt, teal scarf, leather boots, iron hatchet on the shoulder, travel satchel, full body, standing, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, readable silhouette, plain flat solid white background, cute miniature toy diorama, soft clay and felt look, rounded chunky shapes, soft studio lighting, tilt-shift --ar 1:1 --v 7 --stylize 150 --no scenery, text, realistic, photo
+```
+**Первый Причал**
+```
+a small colonial harbor village at a river mouth in an endless autumn, wooden pier with a moored galleon, half-timbered cottages with red tiled roofs, a stone town hall with a bell tower, striped market stalls, cobblestone square, golden and crimson maple trees, teal river, isometric 3/4 top-down view, cozy autumn fantasy, palette of burgundy, purple, teal and ochre, cute miniature toy diorama, soft clay and felt look, rounded chunky shapes, soft studio lighting, tilt-shift --ar 16:9 --v 7 --stylize 150 --no text, letters, realistic, photo
+```
 
 ## 1. Герой (рыцарь)
 
