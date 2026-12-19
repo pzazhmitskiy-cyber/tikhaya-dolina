@@ -4,14 +4,6 @@ import { FLOWERS, GRASS, MEADOW, OUT, STONE, TREE_LOOKS, iso } from './iso';
 
 type Ctx = CanvasRenderingContext2D;
 
-function dia(c: Ctx, sx: number, sy: number) {
-  c.beginPath();
-  c.moveTo(sx, sy - 16.5);
-  c.lineTo(sx + 32.5, sy);
-  c.lineTo(sx, sy + 16.5);
-  c.lineTo(sx - 32.5, sy);
-  c.closePath();
-}
 function circ(c: Ctx, x: number, y: number, r: number, f: string | CanvasPattern) {
   c.beginPath();
   c.arc(x, y, r, 0, Math.PI * 2);
@@ -70,82 +62,95 @@ export function makeGround(scene: Phaser.Scene, w: World): { key: string; x: num
   return out;
 }
 
-function planks(c: Ctx, sx: number, sy: number, fill: string, line: string) {
-  c.fillStyle = fill;
-  c.fill();
-  c.strokeStyle = line;
-  c.lineWidth = 1.5;
-  for (let k = -2; k <= 2; k++) {
-    const px = sx + k * 6.4;
-    const py = sy + k * 3.2;
-    c.beginPath();
-    c.moveTo(px + 13, py - 6.5);
-    c.lineTo(px - 13, py + 6.5);
-    c.stroke();
-  }
+type RGB = [number, number, number];
+const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB;
+const css = ([r, g, b]: RGB, k: number) =>
+  `rgb(${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
+
+/** Детерминированный «шум» 0..1 по координатам (одинаковый при каждой загрузке). */
+function hash(x: number, y: number): number {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+/** Плавный шум крупного масштаба: соседние грани получают близкий оттенок, получаются большие пятна. */
+function smooth(x: number, y: number, size: number): number {
+  const gx = x / size, gy = y / size;
+  const ix = Math.floor(gx), iy = Math.floor(gy);
+  const fx = gx - ix, fy = gy - iy;
+  const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+  return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
 }
 
-function blades(c: Ctx, sx: number, sy: number, color: string) {
-  c.strokeStyle = color;
-  c.lineWidth = 1.5;
+/** Цвет и сила граней для каждого вида земли. */
+const GROUND_LOOK: Record<string, { base: string; spread: number }> = {
+  grass: { base: GRASS[0], spread: 0.16 },
+  meadow: { base: MEADOW[0], spread: 0.14 },
+  path: { base: '#c9ab7e', spread: 0.08 },
+  sand: { base: '#e0ca92', spread: 0.07 },
+  stone: { base: STONE[0], spread: 0.12 },
+  water: { base: '#2f8fb3', spread: 0.12 },
+  bridge: { base: '#8b5a2b', spread: 0.05 },
+  pier: { base: '#a06a36', spread: 0.05 },
+};
+
+function tri(c: Ctx, p: [number, number][], fill: string) {
   c.beginPath();
-  c.moveTo(sx - 4, sy + 2);
-  c.lineTo(sx - 6, sy - 4);
-  c.moveTo(sx, sy + 2);
-  c.lineTo(sx, sy - 5);
-  c.moveTo(sx + 4, sy + 2);
-  c.lineTo(sx + 6, sy - 4);
-  c.stroke();
+  c.moveTo(p[0][0], p[0][1]);
+  c.lineTo(p[1][0], p[1][1]);
+  c.lineTo(p[2][0], p[2][1]);
+  c.closePath();
+  c.fillStyle = fill;
+  c.strokeStyle = fill;
+  c.lineWidth = 1;
+  c.fill();
+  c.stroke(); // закрывает щели между гранями
+}
+
+/** Клетка-ромб из двух плоских граней в стиле low poly. */
+function facets(c: Ctx, x: number, y: number, sx: number, sy: number, look: { base: string; spread: number }) {
+  const base = rgb(look.base);
+  const N: [number, number] = [sx, sy - 16.5], E: [number, number] = [sx + 32.5, sy];
+  const S: [number, number] = [sx, sy + 16.5], W: [number, number] = [sx - 32.5, sy];
+  const halves: [number, number, [number, number][]][] =
+    hash(x * 7 + 1, y * 13 + 5) > 0.5
+      ? [[x - 0.25, y + 0.25, [N, S, W]], [x + 0.25, y - 0.25, [N, E, S]]]
+      : [[x - 0.25, y - 0.25, [W, N, E]], [x + 0.25, y + 0.25, [W, S, E]]];
+  for (const [cx, cy, pts] of halves) {
+    // крупные пятна (шаг 4 клетки), разбитые на 4 ступени + чуть-чуть своей грани
+    const big = Math.floor(smooth(cx, cy, 4) * 4) / 3 - 0.5;
+    const own = (hash(Math.round(cx * 4), Math.round(cy * 4) + 99) - 0.5) * 0.3;
+    tri(c, pts, css(base, 1 + (big + own) * look.spread));
+  }
 }
 
 function drawCell(c: Ctx, x: number, y: number, g: Cell) {
   const [sx, sy] = iso(x, y);
-  dia(c, sx, sy);
-  switch (g.ground) {
-    case 'water':
-      c.fillStyle = '#2f8fb3';
-      c.fill();
-      break;
-    case 'bridge':
-      planks(c, sx, sy, '#8b5a2b', '#6b4220');
-      break;
-    case 'pier':
-      planks(c, sx, sy, '#a06a36', '#74481f');
-      break;
-    case 'path':
-      c.fillStyle = g.shade > 0.5 ? '#cdb184' : '#c4a679';
-      c.fill();
-      ell(c, sx - 9, sy - 2, 7, 3.5, '#b09468');
-      ell(c, sx + 8, sy + 3, 6, 3, '#b09468');
-      ell(c, sx + 2, sy - 7, 5, 2.5, '#b09468');
-      break;
-    case 'sand':
-      c.fillStyle = g.shade > 0.5 ? '#e3cf98' : '#dcc68c';
-      c.fill();
-      circ(c, sx - 7, sy + 2, 1.2, '#c4ab6e');
-      circ(c, sx + 9, sy - 2, 1.2, '#c4ab6e');
-      break;
-    case 'stone':
-      c.fillStyle = STONE[Math.floor(g.shade * 3)];
-      c.fill();
-      ell(c, sx - 10, sy - 2, 5, 2.2, '#77736b');
-      if (g.shade > 0.4) ell(c, sx + 8, sy + 3, 4, 1.8, '#77736b');
-      break;
-    case 'meadow':
-      c.fillStyle = MEADOW[Math.floor(g.shade * 3)];
-      c.fill();
-      if (g.shade > 0.5) blades(c, sx, sy, '#8a7a2a');
-      break;
-    default:
-      c.fillStyle = GRASS[Math.floor(g.shade * 4)];
-      c.fill();
-      if (g.shade > 0.7) blades(c, sx, sy, '#4f8a35');
+  facets(c, x, y, sx, sy, GROUND_LOOK[g.ground] ?? GROUND_LOOK.grass);
+  if (g.ground === 'bridge' || g.ground === 'pier') {
+    // две крупные доски-полосы вместо рисунка древесины
+    c.strokeStyle = g.ground === 'bridge' ? '#6b4220' : '#74481f';
+    c.lineWidth = 1.5;
+    for (const k of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(sx + k * 8 + 12, sy + k * 4 - 6);
+      c.lineTo(sx + k * 8 - 12, sy + k * 4 + 6);
+      c.stroke();
+    }
   }
   if (g.flower !== null && !g.obj) {
+    // маленькие плоские ромбики-цветы, без контура
     const f = FLOWERS[g.flower];
-    circ(c, sx - 8, sy + 1, 2.5, f);
-    circ(c, sx + 6, sy - 3, 2.5, f);
-    circ(c, sx + 1, sy + 5, 2.5, f);
+    for (const [dx, dy] of [[-8, 1], [6, -3]]) {
+      c.beginPath();
+      c.moveTo(sx + dx, sy + dy - 2.5);
+      c.lineTo(sx + dx + 3, sy + dy);
+      c.lineTo(sx + dx, sy + dy + 2.5);
+      c.lineTo(sx + dx - 3, sy + dy);
+      c.closePath();
+      c.fillStyle = f;
+      c.fill();
+    }
   }
   if (g.herb) {
     c.strokeStyle = '#3f7a2a';
