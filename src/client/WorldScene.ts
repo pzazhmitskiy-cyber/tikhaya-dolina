@@ -6,10 +6,10 @@ import { iso, tileAt } from './iso';
 import { makeGround, makeRock, makeSlime, makeStump, makeTrees, type Anchored } from './textures';
 import knightUrl from '../../art/sprites/knight.png';
 import houseUrl from '../../art/sprites/house.png';
-import leavesRed from '../../art/sprites/leaves_red.png';
-import leavesPurple from '../../art/sprites/leaves_purple.png';
-import leavesTeal from '../../art/sprites/leaves_teal.png';
-import leavesOrange from '../../art/sprites/leaves_orange.png';
+import treeRed from '../../art/sprites/tree_red.png';
+import treePurple from '../../art/sprites/tree_purple.png';
+import treeTeal from '../../art/sprites/tree_teal.png';
+import treeOchre from '../../art/sprites/tree_ochre.png';
 
 const FLOAT_COLORS: Record<FloatKind, string> = {
   loot: '#f0a53d',
@@ -65,10 +65,10 @@ export class WorldScene extends Phaser.Scene {
   preload() {
     this.load.image('knight', knightUrl);
     this.load.image('house', houseUrl);
-    this.load.image('leaves_red', leavesRed);
-    this.load.image('leaves_purple', leavesPurple);
-    this.load.image('leaves_teal', leavesTeal);
-    this.load.image('leaves_orange', leavesOrange);
+    this.load.image('tree_red', treeRed);
+    this.load.image('tree_purple', treePurple);
+    this.load.image('tree_teal', treeTeal);
+    this.load.image('tree_ochre', treeOchre);
   }
 
   private label(text: string, color: string): Phaser.GameObjects.Text {

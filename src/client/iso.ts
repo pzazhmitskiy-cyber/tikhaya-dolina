@@ -18,5 +18,10 @@ export const GRASS = ['#6fa646', '#77ad4b', '#699f42', '#7db552'];
 export const MEADOW = ['#b9a84a', '#c2b052', '#ae9d43'];
 export const STONE = ['#8f8a80', '#97928a', '#878278'];
 export const FLOWERS = ['#ffd84d', '#ff7a7a', '#c99bff', '#ffffff'];
-export const LEAVES = ['leaves_red', 'leaves_purple', 'leaves_teal', 'leaves_orange'];
-export const LEAF_FALLBACK = ['#b3263a', '#6b2a86', '#1f7f7a', '#d98a2b'];
+/** Виды деревьев (look 0..3 на карте). ox — где по ширине картинки стоит ствол. */
+export const TREE_LOOKS = [
+  { key: 'tree_red', ox: 0.429 },
+  { key: 'tree_purple', ox: 0.449 },
+  { key: 'tree_teal', ox: 0.448 },
+  { key: 'tree_ochre', ox: 0.483 },
+];

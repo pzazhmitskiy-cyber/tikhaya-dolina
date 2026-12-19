@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { Cell, World } from '../rules/world';
-import { FLOWERS, GRASS, LEAF_FALLBACK, LEAVES, MEADOW, OUT, STONE, iso } from './iso';
+import { FLOWERS, GRASS, MEADOW, OUT, STONE, TREE_LOOKS, iso } from './iso';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -163,29 +163,11 @@ function drawCell(c: Ctx, x: number, y: number, g: Cell) {
   }
 }
 
-/** Дерево с кроной из текстуры листьев (4 вида). */
+/** Деревья low poly из art/sprites/tree_*.png (загружены в preload). */
 export function makeTrees(scene: Phaser.Scene): Anchored[] {
-  return LEAVES.map((leaf, i) => {
-    const img = scene.textures.exists(leaf) ? (scene.textures.get(leaf).getSourceImage() as HTMLImageElement) : null;
-    return canvas(scene, `tree_${i}`, 84, 96, 42, 92, (c) => {
-      const pat = img ? c.createPattern(img, 'repeat') : null;
-      c.fillStyle = '#6b4226';
-      c.strokeStyle = OUT;
-      c.lineWidth = 2;
-      c.fillRect(-4, -26, 8, 26);
-      c.strokeRect(-4, -26, 8, 26);
-      const cs: [number, number, number][] = [
-        [0, -46, 24],
-        [-15, -35, 16],
-        [15, -37, 17],
-        [-3, -60, 15],
-      ];
-      for (const [a, b, r] of cs) circ(c, a, b, r + 2, OUT);
-      cs.forEach(([a, b, r], k) => {
-        circ(c, a, b, r, pat ?? LEAF_FALLBACK[i]);
-        if (k === 1) circ(c, a, b, r, 'rgba(0,0,0,.18)');
-      });
-    });
+  return TREE_LOOKS.map(({ key, ox }) => {
+    scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    return { key, ox, oy: 0.97 };
   });
 }
 
