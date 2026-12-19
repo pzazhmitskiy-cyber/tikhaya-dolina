@@ -10,8 +10,8 @@ export type Slot = 'right_hand' | 'left_hand' | 'head' | 'body' | 'feet' | 'belt
 export interface ItemDef {
   id: string;
   name: string;
-  type: 'resource' | 'consumable' | 'weapon' | 'tool' | 'shield' | 'armor';
-  /** Вес в камнях (для будущего предела сумки). */
+  type: 'resource' | 'consumable' | 'weapon' | 'tool' | 'shield' | 'armor' | 'belt';
+  /** Вес в камнях: из него складывается вес сумки. */
   weight: number;
   npc_price: number;
   forms?: [string, string, string];
@@ -23,6 +23,10 @@ export interface ItemDef {
   block?: number;
   armor?: number;
   durability?: number;
+  /** Двуручная вещь (лук, большой топор): занимает обе руки. */
+  two_handed?: boolean;
+  /** Пояс: сколько быстрых слотов добавляет. */
+  quick_slots?: number;
 }
 
 export interface MobDef {
@@ -78,9 +82,12 @@ export interface Balance {
     speed: number;
     regen_every_s: number;
     regen_amount: number;
-    weapon: string;
+    /** Что надето на новом персонаже. */
+    start_equip: Partial<Record<Slot, string>>;
     start_items: Record<string, number>;
     death_keep_share: Record<string, number>;
+    /** Что стоит в быстрых слотах на старте. */
+    start_quick: string[];
   };
   combat: {
     skill: string;
@@ -90,6 +97,8 @@ export interface Balance {
     dmg_bonus_skill_step: number;
     mob_hit_chance: number;
     min_dmg: number;
+    /** Урон кулаками, когда в правой руке пусто. */
+    unarmed_dmg: Range;
   };
   lumber: GatherCfg & {
     chop_cd: number;
@@ -121,16 +130,26 @@ export interface Balance {
     /** Общий лимит суммы навыков (пока не действует). */
     total_cap: number;
   };
-  /** Характеристики: названия и общий лимит суммы (пока не действуют). */
+  /** Характеристики: названия, стартовые значения и общий лимит суммы (лимит и рост пока не действуют). */
   stats: {
     names: Record<Stat, string>;
     total_cap: number;
+    start: Record<Stat, number>;
   };
-  /** Предел веса сумки = base_weight + weight_per_str × сила (пока не действует). */
+  /**
+   * Сумка. Предел веса = base_weight + weight_per_str × сила.
+   * Перегруз до slow_overload_share сверх предела — ходьба × slow_speed_mult, больше — стоим.
+   */
   bag: {
     base_weight: number;
     weight_per_str: number;
     slow_overload_share: number;
+    slow_speed_mult: number;
+  };
+  /** Быстрые слоты расходников: base без пояса, не больше max. */
+  quick_slots: {
+    base: number;
+    max: number;
   };
   mob_ai: {
     walk_speed: number;

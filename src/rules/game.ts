@@ -1,4 +1,4 @@
-import type { GameData, ItemDef, MobDef, RecipeDef, Area } from './types';
+import type { GameData, ItemDef, MobDef, RecipeDef, Area, Slot, Stat } from './types';
 import { cheb, randInt, type Rng } from './random';
 import { buildWorld, isFree, inBounds, type World, type Tree } from './world';
 import { regionAt } from './tiled';
@@ -6,11 +6,24 @@ import { findPath, type Step } from './path';
 import { tryGain } from './skills';
 import { chopChance, craftChance, damageBonus, hitChance } from './formulas';
 import { plural } from './text';
+import {
+  carriedWeight,
+  emptyEquip,
+  fitCount,
+  gearStats,
+  loadState,
+  quickSlotCount,
+  speedFactor,
+  weightLimit,
+  type Equip,
+  type GearStats,
+  type Load,
+} from './equipment';
 
 /** Оттенок записи в журнале. */
 export type LogTone = '' | 'good' | 'bad' | 'skill' | 'sys';
 /** Что за всплывающая надпись над героем или монстром. */
-export type FloatKind = 'loot' | 'hit' | 'miss' | 'hurt' | 'block' | 'heal';
+export type FloatKind = 'loot' | 'hit' | 'miss' | 'hurt' | 'block' | 'heal' | 'drop';
 
 export type GameEvent =
   | { type: 'log'; text: string; tone: LogTone }
@@ -49,7 +62,25 @@ export interface Mob extends Walker {
   respawn: number;
 }
 
-export type Target = { kind: 'mob'; mob: Mob } | { kind: 'tree'; tree: Tree } | null;
+/** Кучка вещей на земле: выброшенное или то, что не влезло в сумку. */
+export interface Pile {
+  id: number;
+  x: number;
+  y: number;
+  items: Record<string, number>;
+}
+
+export type Target = { kind: 'mob'; mob: Mob } | { kind: 'tree'; tree: Tree } | { kind: 'pile'; pile: Pile } | null;
+
+/** Названия слотов для журнала и панели. */
+export const SLOT_NAMES: Record<Slot, string> = {
+  right_hand: 'Правая рука',
+  left_hand: 'Левая рука',
+  head: 'Голова',
+  body: 'Тело',
+  feet: 'Ноги',
+  belt: 'Пояс',
+};
 
 const GOLD_FORMS: [string, string, string] = ['золото', 'золота', 'золота'];
 
@@ -67,8 +98,20 @@ export class Game {
   gold = 0;
   /** Область карты, где сейчас герой («Первый Причал», «Золотой лес»…). */
   region: string | null = null;
-  readonly equip: { weapon: string; shield: string | null };
+  /** Что надето: по слоту id предмета или null. */
+  readonly equip: Equip = emptyEquip();
+  /**
+   * Быстрые слоты (клавиши 1–5): вид предмета или null. Длина всегда максимальная;
+   * открыто столько, сколько даёт пояс, остальные спрятаны, но назначения хранятся.
+   */
+  readonly quick: (string | null)[];
+  /** Характеристики. Пока не растут, берутся со старта. */
+  readonly stats: Record<Stat, number>;
+  /** Кучки вещей на земле. */
+  readonly piles: Pile[] = [];
   target: Target = null;
+  private nextPile = 0;
+  private lastLoad: Load = 'ok';
 
   private events: GameEvent[] = [];
   private items: Record<string, ItemDef> = {};
@@ -82,8 +125,11 @@ export class Game {
     for (const r of data.recipes) this.recipes[r.id] = r;
     for (const s of data.skills) this.skills[s.id] = s.start;
     for (const it of data.items) if (it.type === 'resource' || it.type === 'consumable') this.inv[it.id] = 0;
-    for (const [id, n] of Object.entries(data.balance.player.start_items)) this.inv[id] = (this.inv[id] ?? 0) + n;
-    this.equip = { weapon: data.balance.player.weapon, shield: null };
+    const P = data.balance.player;
+    for (const [id, n] of Object.entries(P.start_items)) this.inv[id] = (this.inv[id] ?? 0) + n;
+    for (const [slot, id] of Object.entries(P.start_equip)) this.equip[slot as Slot] = id;
+    this.quick = Array.from({ length: data.balance.quick_slots.max }, (_, i) => P.start_quick[i] ?? null);
+    this.stats = { ...data.balance.stats.start };
 
     this.world = buildWorld(data.map, data.world, data.balance, rng);
     const [sx, sy] = data.map.start;
@@ -141,6 +187,10 @@ export class Game {
       return false;
     }
     if (!isFree(this.world, tx, ty)) return false;
+    if (this.load() === 'stuck') {
+      this.logStuck();
+      return false;
+    }
     this.target = null;
     const p = this.player;
     const path = findPath(this.world, Math.round(p.x), Math.round(p.y), (x, y) => x === tx && y === ty, tx, ty);
@@ -187,22 +237,10 @@ export class Game {
     if (this.rng() < craftChance(skill, r, this.data.balance.crafting)) {
       for (const [id, n] of Object.entries(r.needs)) this.inv[id] -= n;
       const res = this.item(r.result);
-      if (res.type === 'shield' || res.type === 'weapon') {
-        const slot = res.type;
-        if (this.equip[slot] === res.id) {
-          this.gold += res.npc_price;
-          this.log(
-            `${res.name} у вас уже есть. Вы продаёте новый проезжему торговцу за ${this.count('gold', res.npc_price)}.`,
-            'good',
-          );
-        } else {
-          this.equip[slot] = res.id;
-          this.log(r.msg_success, 'good');
-        }
-      } else {
-        this.inv[res.id] = (this.inv[res.id] ?? 0) + (r.count ?? 1);
-        this.log(r.msg_success, 'good');
-      }
+      this.log(r.msg_success, 'good');
+      const kept = this.give(res.id, r.count ?? 1);
+      // Сделали вещь для пустого слота — сразу надеваем.
+      if (kept > 0 && res.slot && !this.equip[res.slot] && !this.blockedByTwoHanded(res)) this.equipItem(res.id);
     } else {
       const lost: string[] = [];
       for (const [id, n] of Object.entries(r.fail_loss)) {
@@ -221,7 +259,7 @@ export class Game {
   /** Выпить зелье и т. п. */
   useItem(itemId: string): void {
     const it = this.items[itemId];
-    if (!it || !this.canUse(itemId) || !it.heal) return;
+    if (!it || it.type !== 'consumable' || !this.canUse(itemId) || !it.heal) return;
     const p = this.player;
     if (p.hp >= p.maxHp) {
       this.log('Вы и так здоровы.', 'sys');
@@ -233,9 +271,181 @@ export class Game {
     this.log('Вы выпиваете зелье. Раны затягиваются.', 'good');
   }
 
+  // ---------- Снаряжение ----------
+
+  /** Можно ли надеть вещь из сумки. */
+  canEquip(itemId: string): boolean {
+    const it = this.items[itemId];
+    return !!it?.slot && (this.inv[itemId] ?? 0) > 0;
+  }
+
+  /** Левая рука занята двуручным, а вещь — для левой руки. */
+  private blockedByTwoHanded(it: ItemDef): boolean {
+    const right = this.equip.right_hand;
+    return it.slot === 'left_hand' && !!right && !!this.item(right).two_handed;
+  }
+
+  /** Надеть вещь из сумки. Что было в слоте, уходит в сумку. Вес от этого не меняется. */
+  equipItem(itemId: string): boolean {
+    if (!this.canEquip(itemId)) return false;
+    const it = this.item(itemId);
+    const slot = it.slot!;
+    const moved: string[] = [];
+    const toBag = (s: Slot) => {
+      const id = this.equip[s];
+      if (!id) return;
+      this.equip[s] = null;
+      this.inv[id] = (this.inv[id] ?? 0) + 1;
+      moved.push(this.item(id).name.toLowerCase());
+    };
+    toBag(slot);
+    // Двуручное занимает обе руки: со щитом его не взять, и наоборот.
+    if (it.two_handed) toBag('left_hand');
+    if (this.blockedByTwoHanded(it)) toBag('right_hand');
+    this.inv[itemId]--;
+    this.equip[slot] = itemId;
+    this.log(`Вы надеваете: ${it.name}.${moved.length ? ` В сумку: ${moved.join(', ')}.` : ''}`, 'sys');
+    return true;
+  }
+
+  /** Снять вещь в сумку. */
+  unequip(slot: Slot): boolean {
+    const id = this.equip[slot];
+    if (!id) return false;
+    this.equip[slot] = null;
+    this.inv[id] = (this.inv[id] ?? 0) + 1;
+    this.log(`Вы снимаете: ${this.item(id).name}.`, 'sys');
+    return true;
+  }
+
+  /** Урон, блок и броня от надетого. */
+  gear(): GearStats {
+    return gearStats(this.equip, (id) => this.item(id), this.data.balance.combat.unarmed_dmg);
+  }
+
+  // ---------- Быстрые слоты ----------
+
+  /** Сколько быстрых слотов сейчас открыто. */
+  quickCount(): number {
+    return quickSlotCount(this.equip, (id) => this.item(id), this.data.balance.quick_slots);
+  }
+
+  /** Поставить вид предмета в быстрый слот (по умолчанию — в первый свободный открытый). */
+  assignQuick(itemId: string, slot?: number): boolean {
+    const it = this.items[itemId];
+    if (!it || it.type !== 'consumable') return false;
+    const open = this.quickCount();
+    const i = slot ?? this.quick.slice(0, open).indexOf(null);
+    if (i < 0 || i >= open) {
+      this.log('Все быстрые слоты заняты. Освободите один крестиком.', 'sys');
+      return false;
+    }
+    const was = this.quick.indexOf(itemId);
+    if (was >= 0 && was < open) this.quick[was] = null;
+    this.quick[i] = itemId;
+    return true;
+  }
+
+  clearQuick(slot: number): void {
+    if (slot >= 0 && slot < this.quick.length) this.quick[slot] = null;
+  }
+
+  /** Использовать быстрый слот (клавиши 1–5). Пустой, спрятанный или кончившийся — ничего. */
+  useQuick(slot: number): void {
+    if (slot < 0 || slot >= this.quickCount()) return;
+    const id = this.quick[slot];
+    if (id) this.useItem(id);
+  }
+
+  // ---------- Сумка и вес ----------
+
+  /** Общий вес: сумка плюс надетое. */
+  weight(): number {
+    return carriedWeight(this.inv, this.equip, (id) => this.item(id));
+  }
+
+  weightLimit(): number {
+    return weightLimit(this.stats.str, this.data.balance.bag);
+  }
+
+  load(): Load {
+    return loadState(this.weight(), this.weightLimit(), this.data.balance.bag);
+  }
+
+  private logStuck(): void {
+    this.log('Сумка слишком тяжёлая: вы не можете сдвинуться с места. Выбросьте что-нибудь.', 'bad');
+  }
+
+  /**
+   * Положить добычу в сумку. Что не влезает, падает на землю у ног героя.
+   * Возвращает, сколько легло в сумку.
+   */
+  give(id: string, n: number): number {
+    const it = this.item(id);
+    const kept = fitCount(this.weight(), this.weightLimit(), this.data.balance.bag, it.weight, n);
+    if (kept > 0) this.inv[id] = (this.inv[id] ?? 0) + kept;
+    if (kept < n) {
+      const p = this.player;
+      this.dropAt(Math.round(p.x), Math.round(p.y), id, n - kept);
+      this.log(`Не влезает в сумку и падает на землю: ${this.count(id, n - kept)}.`, 'bad');
+      this.float(p, 'тяжело', 'drop');
+    }
+    return kept;
+  }
+
+  /** Выбросить из сумки на землю (по умолчанию всю стопку). */
+  dropItem(id: string, n?: number): void {
+    const have = this.inv[id] ?? 0;
+    const k = Math.min(have, n ?? have);
+    if (k <= 0) return;
+    this.inv[id] -= k;
+    const p = this.player;
+    this.dropAt(Math.round(p.x), Math.round(p.y), id, k);
+    this.log(`Вы бросаете на землю: ${this.count(id, k)}.`, 'sys');
+  }
+
+  private dropAt(x: number, y: number, id: string, n: number): void {
+    let pile = this.piles.find((q) => q.x === x && q.y === y);
+    if (!pile) {
+      pile = { id: this.nextPile++, x, y, items: {} };
+      this.piles.push(pile);
+    }
+    pile.items[id] = (pile.items[id] ?? 0) + n;
+  }
+
+  /** Подойти к кучке и поднять, сколько влезет. */
+  pickUp(pileId: number): void {
+    const pile = this.piles.find((q) => q.id === pileId);
+    if (!pile) return;
+    this.target = { kind: 'pile', pile };
+    this.player.path = [];
+    this.player.repath = 0;
+  }
+
+  private takePile(pile: Pile): void {
+    this.target = null;
+    const got: string[] = [];
+    const left: string[] = [];
+    for (const [id, n] of Object.entries(pile.items)) {
+      const k = fitCount(this.weight(), this.weightLimit(), this.data.balance.bag, this.item(id).weight, n);
+      if (k > 0) {
+        this.inv[id] = (this.inv[id] ?? 0) + k;
+        got.push(this.count(id, k));
+      }
+      if (k < n) {
+        pile.items[id] = n - k;
+        left.push(this.count(id, n - k));
+      } else delete pile.items[id];
+    }
+    if (!Object.keys(pile.items).length) this.piles.splice(this.piles.indexOf(pile), 1);
+    if (got.length) this.log(`Вы поднимаете: ${got.join(', ')}.`, 'good');
+    if (left.length) this.log(`Не влезает в сумку: ${left.join(', ')}.`, 'bad');
+  }
+
   // ---------- Ход времени ----------
 
   update(dt: number): void {
+    this.updateLoad();
     this.updatePlayer(dt);
     this.updateRegion();
     for (const m of this.mobs) this.updateMob(m, dt);
@@ -244,6 +454,16 @@ export class Game {
         t.regrow -= dt;
         if (t.regrow <= 0) t.logs = t.max;
       }
+  }
+
+  /** Сумка стала тяжёлой или снова лёгкой — пишем в журнал. */
+  private updateLoad(): void {
+    const l = this.load();
+    if (l === this.lastLoad) return;
+    if (l === 'slow') this.log('Сумка тяжёлая: вы идёте медленнее.', 'bad');
+    else if (l === 'stuck') this.logStuck();
+    else this.log('Сумка снова лёгкая.', 'sys');
+    this.lastLoad = l;
   }
 
   /** Вошли в новую область карты — пишем её название в журнал. */
@@ -294,21 +514,35 @@ export class Game {
       }
     }
     const tg = this.target;
+    const speed = B.player.speed * speedFactor(this.load(), B.bag);
     if (tg) {
-      if ((tg.kind === 'mob' && tg.mob.dead) || (tg.kind === 'tree' && tg.tree.logs <= 0)) this.target = null;
+      if (
+        (tg.kind === 'mob' && tg.mob.dead) ||
+        (tg.kind === 'tree' && tg.tree.logs <= 0) ||
+        (tg.kind === 'pile' && !this.piles.includes(tg.pile))
+      )
+        this.target = null;
       else {
-        const o = tg.kind === 'mob' ? tg.mob : tg.tree;
+        const o = tg.kind === 'mob' ? tg.mob : tg.kind === 'tree' ? tg.tree : tg.pile;
         const tx = Math.round(o.x);
         const ty = Math.round(o.y);
         const px = Math.round(p.x);
         const py = Math.round(p.y);
         const near = cheb(tx, ty, px, py) <= 1;
         if (near && !p.path.length) {
-          p.face = tx - ty - (px - py) >= 0 ? 1 : -1;
-          if (p.cd <= 0) tg.kind === 'mob' ? this.hit(tg.mob) : this.chopOnce(tg.tree);
+          if (tg.kind === 'pile') this.takePile(tg.pile);
+          else {
+            p.face = tx - ty - (px - py) >= 0 ? 1 : -1;
+            if (p.cd <= 0) tg.kind === 'mob' ? this.hit(tg.mob) : this.chopOnce(tg.tree);
+          }
+        } else if (speed <= 0) {
+          this.logStuck();
+          this.target = null;
         } else if (!p.path.length || (tg.kind === 'mob' && p.repath <= 0)) {
           p.repath = 0.5;
-          const r = findPath(this.world, px, py, (x, y) => cheb(x, y, tx, ty) <= 1 && !(x === tx && y === ty), tx, ty);
+          // На кучку можно встать, на дерево и монстра — нет.
+          const onto = tg.kind === 'pile';
+          const r = findPath(this.world, px, py, (x, y) => cheb(x, y, tx, ty) <= 1 && (onto || !(x === tx && y === ty)), tx, ty);
           if (r === null) {
             this.log('Туда не пройти.', 'sys');
             this.target = null;
@@ -316,7 +550,8 @@ export class Game {
         }
       }
     }
-    p.moving = this.step(p, dt, B.player.speed);
+    if (speed <= 0) p.path = [];
+    p.moving = this.step(p, dt, speed);
   }
 
   private chopOnce(t: Tree): void {
@@ -325,10 +560,11 @@ export class Game {
     p.cd = L.chop_cd;
     this.events.push({ type: 'swing' });
     if (this.rng() < chopChance(this.skills[L.skill] ?? 0, L)) {
-      this.inv[L.item] = (this.inv[L.item] ?? 0) + 1;
       t.logs--;
-      this.log('Вы кладёте бревно в сумку.', 'good');
-      this.float(p, `+${this.count(L.item, 1)}`, 'loot');
+      if (this.give(L.item, 1)) {
+        this.log('Вы кладёте бревно в сумку.', 'good');
+        this.float(p, `+${this.count(L.item, 1)}`, 'loot');
+      }
     } else this.log('Вы рубите дерево, но годного бревна не выходит.');
     this.useSkill(L.skill);
     if (t.logs <= 0) {
@@ -346,7 +582,7 @@ export class Game {
     m.aggro = true;
     const sword = this.skills[C.skill] ?? 0;
     if (this.rng() < hitChance(sword, C)) {
-      const w = this.item(this.equip.weapon).dmg ?? [1, 1];
+      const w = this.gear().dmg;
       const d = randInt(this.rng, w[0], w[1]) + damageBonus(sword, C);
       m.hp -= d;
       this.float(m, `-${d}`, 'hit');
@@ -359,14 +595,13 @@ export class Game {
     m.dead = true;
     m.respawn = m.def.respawn_s;
     this.target = null;
-    const got: string[] = [];
-    for (const [id, v] of Object.entries(m.def.loot)) {
-      const n = Array.isArray(v) ? randInt(this.rng, v[0], v[1]) : v;
+    const got: [string, number][] = [];
+    for (const [id, v] of Object.entries(m.def.loot)) got.push([id, Array.isArray(v) ? randInt(this.rng, v[0], v[1]) : v]);
+    this.log(`Вы победили: ${m.def.name}. Добыча: ${got.map(([id, n]) => this.count(id, n)).join(', ')}.`, 'good');
+    for (const [id, n] of got) {
       if (id === 'gold') this.gold += n;
-      else this.inv[id] = (this.inv[id] ?? 0) + n;
-      got.push(this.count(id, n));
+      else this.give(id, n);
     }
-    this.log(`Вы победили: ${m.def.name}. Добыча: ${got.join(', ')}.`, 'good');
   }
 
   private bite(m: Mob): void {
@@ -374,13 +609,13 @@ export class Game {
     const p = this.player;
     m.cd = m.def.attack_cd;
     if (this.rng() < C.mob_hit_chance) {
-      const sh = this.equip.shield ? this.item(this.equip.shield) : null;
-      if (sh && this.rng() < (sh.block ?? 0)) {
+      const gear = this.gear();
+      if (gear.block > 0 && this.rng() < gear.block) {
         this.log('Вы блокируете удар щитом.', 'sys');
         this.float(p, 'блок', 'block');
         return;
       }
-      const d = Math.max(C.min_dmg, randInt(this.rng, m.def.dmg[0], m.def.dmg[1]) - (sh?.armor ?? 0));
+      const d = Math.max(C.min_dmg, randInt(this.rng, m.def.dmg[0], m.def.dmg[1]) - gear.armor);
       p.hp -= d;
       this.float(p, `-${d}`, 'hurt');
       p.regen = 0;

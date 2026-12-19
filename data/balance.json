@@ -5,13 +5,19 @@
     "speed": 3.6,
     "regen_every_s": 3,
     "regen_amount": 1,
-    "weapon": "short_sword",
+    "start_equip": {
+      "right_hand": "short_sword"
+    },
     "start_items": {
-      "potion_heal": 1
+      "potion_heal": 1,
+      "leather_belt": 1
     },
     "death_keep_share": {
       "logs": 0.5
-    }
+    },
+    "start_quick": [
+      "potion_heal"
+    ]
   },
   "combat": {
     "skill": "sword",
@@ -20,7 +26,11 @@
     "hit_skill_divisor": 200,
     "dmg_bonus_skill_step": 15,
     "mob_hit_chance": 0.55,
-    "min_dmg": 1
+    "min_dmg": 1,
+    "unarmed_dmg": [
+      1,
+      2
+    ]
   },
   "lumber": {
     "skill": "lumber",
@@ -101,11 +111,21 @@
       "dex": "Ловкость",
       "int": "Интеллект"
     },
-    "total_cap": 225
+    "total_cap": 225,
+    "start": {
+      "str": 30,
+      "dex": 20,
+      "int": 20
+    }
   },
   "bag": {
     "base_weight": 40,
     "weight_per_str": 2,
-    "slow_overload_share": 0.25
+    "slow_overload_share": 0.25,
+    "slow_speed_mult": 0.6
+  },
+  "quick_slots": {
+    "base": 2,
+    "max": 5
   }
 }
