@@ -44,6 +44,8 @@ header p{margin:0;color:var(--mute);font-size:15px}
 .btn:hover:not(:disabled){background:#4a3424}.btn:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 .btn:disabled{opacity:.45;cursor:default}
 .btn small{color:var(--mute);font-size:13px}
+.btn.danger{border-color:var(--red);background:#5a1f1f}
+.note{font-size:14px;color:var(--mute);margin:0}
 .help{font-size:14px;color:var(--mute);margin:0;padding-left:18px}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{height:62vh}.panel{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
 @media(max-width:600px){.journal{font-size:13px}.hpbox{width:150px}}
@@ -65,6 +67,8 @@ header p{margin:0;color:var(--mute);font-size:15px}
 <li>Клик по слизню: атаковать</li>
 <li>Фиолетовые слизни мирные, красные за рекой нападают сами</li>
 <li>Esc: прервать действие</li></ul></div>
+<div class="card"><h2>Игра</h2><p class="note">Прогресс сохраняется сам, можно спокойно закрыть вкладку.</p>
+<button class="btn" id="restart" type="button"><span>Начать заново</span><small>сотрёт прогресс</small></button></div>
 </aside>
 </main>
 
