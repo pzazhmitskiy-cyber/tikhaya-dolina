@@ -29,17 +29,32 @@ async function start() {
   hud.onEvents(game.drainEvents());
   hud.update();
 
-  new Phaser.Game({
+  // Холст рисуется в настоящих пикселях экрана (с учётом масштаба Windows/ретины),
+  // иначе браузер растягивает картинку и всё выглядит размыто.
+  const parent = document.getElementById('game')!;
+  const dpr = () => Math.max(1, window.devicePixelRatio || 1);
+  const phaser = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
     pixelArt: true,
     backgroundColor: '#1b2a2e',
-    scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
+    scale: {
+      mode: Phaser.Scale.NONE,
+      width: Math.max(1, parent.clientWidth * dpr()),
+      height: Math.max(1, parent.clientHeight * dpr()),
+      zoom: 1 / dpr(),
+    },
     scene: new WorldScene(game, (events) => {
       hud.onEvents(events);
       hud.update();
     }),
   });
+  const fit = () => {
+    phaser.scale.setZoom(1 / dpr());
+    phaser.scale.resize(Math.max(1, parent.clientWidth * dpr()), Math.max(1, parent.clientHeight * dpr()));
+  };
+  new ResizeObserver(fit).observe(parent);
+  window.addEventListener('resize', fit);
 }
 
 start();
