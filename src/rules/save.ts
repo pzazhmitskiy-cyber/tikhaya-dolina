@@ -103,7 +103,7 @@ export function applySave(g: Game, raw: unknown): LoadResult {
     for (const [id, v] of Object.entries(s.inv)) {
       const n = num(v);
       const it = itemIds.get(id);
-      if (!it || (it.type !== 'resource' && it.type !== 'consumable')) notes.push(`предмет ${id} больше не лежит в сумке`);
+      if (!it) notes.push(`предмет ${id} больше не существует`);
       else if (n === null) notes.push(`предмет ${id}: плохое количество`);
       else g.inv[id] = Math.max(0, Math.floor(n));
     }
@@ -121,6 +121,14 @@ export function applySave(g: Game, raw: unknown): LoadResult {
       else if (id !== undefined) notes.push(`${slot}: вещи ${String(id)} нет, оставлено стартовое`);
     }
   }
+
+  // Стартовые инструменты (кирка) выдаём заново, если их нет: иначе старое сохранение
+  // застрянет без кирки, а выковать её не из чего. Пока инструменты не ломаются, потерять их нельзя.
+  for (const [id, n] of Object.entries(g.data.balance.player.start_items))
+    if (itemIds.get(id)?.type === 'tool' && !g.hasTool(id)) {
+      g.inv[id] = n;
+      notes.push(`выдан стартовый инструмент ${id}`);
+    }
 
   // Место и здоровье.
   const p = g.player;

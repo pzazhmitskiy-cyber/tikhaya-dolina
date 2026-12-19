@@ -67,6 +67,8 @@ export interface GatherCfg {
   skill: string;
   /** Что кладётся в сумку. */
   item: string;
+  /** Какой инструмент нужен (id предмета). Нет поля — можно голыми руками. */
+  tool?: string;
   success_base: number;
   success_skill_divisor: number;
 }
@@ -96,17 +98,20 @@ export interface Balance {
     tree_logs: Range;
     tree_regrow_s: number;
   };
-  /** Пока только числа: сама механика появится отдельной задачей. */
   mining: GatherCfg & {
     dig_cd: number;
     vein_ore: Range;
     vein_regrow_s: number;
   };
-  /** Пока только числа: сама механика появится отдельной задачей. */
   herbalism: GatherCfg & {
     pick_cd: number;
     bush_herbs: Range;
     bush_regrow_s: number;
+  };
+  /** Блок щитом: шанс = block щита + навык защиты / block_skill_divisor. */
+  defense: {
+    skill: string;
+    block_skill_divisor: number;
   };
   crafting: {
     success_base: number;

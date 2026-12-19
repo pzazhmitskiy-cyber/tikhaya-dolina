@@ -3,6 +3,7 @@ import { plural } from '../rules/text';
 
 const $ = (id: string) => document.getElementById(id)!;
 const POTION = 'potion_heal';
+const POTION_BIG = 'potion_heal_greater';
 const MAX_LOG = 7;
 
 /** HTML-интерфейс вокруг поля: здоровье, журнал, панель персонажа, ремесло, навыки. */
@@ -17,7 +18,15 @@ export class Hud {
   ) {
     this.setupRestart(restart);
     const craft = $('craft');
+    let lastSkill = '';
     for (const r of game.availableRecipes()) {
+      // Подзаголовок над рецептами каждого навыка: «Плотничество», «Кузнечное дело», «Алхимия».
+      if (r.skill !== lastSkill) {
+        lastSkill = r.skill;
+        const h = document.createElement('h3');
+        h.textContent = game.data.skills.find((s) => s.id === r.skill)?.name ?? r.skill;
+        craft.appendChild(h);
+      }
       const res = game.item(r.result);
       const needs = Object.entries(r.needs)
         .map(([id, n]) => {
@@ -27,10 +36,15 @@ export class Hud {
         .join(', ');
       this.addButton(craft, res.name, needs, () => game.craft(r.id), () => game.canCraft(r.id));
     }
+    const h = document.createElement('h3');
+    h.textContent = 'Зелья';
+    craft.appendChild(h);
     this.addButton(craft, 'Выпить зелье', 'клавиша Q', () => game.useItem(POTION), () => game.canUse(POTION));
+    this.addButton(craft, 'Выпить большое зелье', 'клавиша W', () => game.useItem(POTION_BIG), () => game.canUse(POTION_BIG));
 
     addEventListener('keydown', (e) => {
       if (['q', 'Q', 'й', 'Й'].includes(e.key)) game.useItem(POTION);
+      if (['w', 'W', 'ц', 'Ц'].includes(e.key)) game.useItem(POTION_BIG);
       if (e.key === 'Escape') game.cancel();
     });
   }
@@ -118,7 +132,7 @@ export class Hud {
 
     const got = g.obtainableItems();
     const bag = g.data.items.filter(
-      (it) => (it.type === 'resource' || it.type === 'consumable') && (got.has(it.id) || (g.inv[it.id] ?? 0) > 0),
+      (it) => ((it.type === 'resource' || it.type === 'consumable') && got.has(it.id)) || (g.inv[it.id] ?? 0) > 0,
     );
     $('bag').replaceChildren(
       ...bag.map((it) => {

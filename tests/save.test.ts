@@ -84,7 +84,7 @@ describe('сохранение переживает смену таблиц и �
     delete s.skills.lumber; // в старом сохранении навыка ещё не было
     s.skills.alchemy_old = 30; // навык убрали из таблиц
     s.inv.slime_core = 4; // предмет убрали из таблиц
-    s.inv.short_sword = 1; // оружие в сумку не кладём
+    s.inv.short_sword = 1; // кованая вещь в сумке сохраняется
     const g = newGame();
     const r = applySave(g, s);
     expect(r.ok).toBe(true);
@@ -92,9 +92,22 @@ describe('сохранение переживает смену таблиц и �
     expect(g.skills.lumber).toBe(gameData.skills.find((k) => k.id === 'lumber')!.start);
     expect('alchemy_old' in g.skills).toBe(false);
     expect('slime_core' in g.inv).toBe(false);
-    expect(g.inv.short_sword).toBeUndefined();
+    expect(g.inv.short_sword).toBe(1);
     expect(g.inv.logs).toBe(7);
-    if (r.ok) expect(r.notes.length).toBe(3);
+    if (r.ok) expect(r.notes.length).toBe(2);
+  });
+
+  it('старое сохранение без кирки получает её обратно, кованые вещи остаются', () => {
+    const s = makeSave(played());
+    delete s.inv.pickaxe; // сохранено до появления горного дела
+    s.inv.iron_helmet = 1;
+    const g = newGame();
+    applySave(g, s);
+    expect(g.inv.pickaxe).toBe(1);
+    expect(g.inv.iron_helmet).toBe(1);
+    const again = newGame();
+    applySave(again, makeSave(g));
+    expect(again.inv.pickaxe).toBe(1); // вторую не выдаём
   });
 
   it('несуществующее снаряжение заменяется стартовым', () => {
