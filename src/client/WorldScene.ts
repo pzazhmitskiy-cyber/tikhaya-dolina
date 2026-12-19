@@ -4,8 +4,8 @@ import type { Tree } from '../rules/world';
 
 import { iso, tileAt } from './iso';
 import { makeGround, makeRock, makeSlime, makeStump, makeTrees, type Anchored } from './textures';
-import knightUrl from '../../art/sprites/knight.png';
-import houseUrl from '../../art/sprites/house.png';
+import knightUrl from '../../art/sprites/colonist.png';
+import houseUrl from '../../art/sprites/townhall.png';
 import treeRed from '../../art/sprites/tree_red.png';
 import treePurple from '../../art/sprites/tree_purple.png';
 import treeTeal from '../../art/sprites/tree_teal.png';
@@ -115,13 +115,13 @@ export class WorldScene extends Phaser.Scene {
       this.add.image(sx, sy, a.key).setOrigin(a.ox, a.oy).setDepth(k.x + k.y);
     }
 
-    // Дома: спрайт на 3×3 клетки, привязан к нижнему углу участка как в прототипе.
-    const house = this.textures.get('house').getSourceImage();
+    // Дома: ратуша low poly на 3×3 клетки, нижний угол фундамента — в нижнем углу участка.
+    this.textures.get('house').setFilter(Phaser.Textures.FilterMode.LINEAR);
     for (const { area: h } of g.data.map.houses) {
       const [bx, by] = iso(h.x[1] + 0.5, h.y[1] + 0.5);
       this.add
-        .image(Math.round(bx - house.width / 2 - 6), Math.round(by - house.height + 14), 'house')
-        .setOrigin(0, 0)
+        .image(Math.round(bx), Math.round(by), 'house')
+        .setOrigin(0.62, 0.95)
         .setDepth(h.x[1] + h.y[1] + 1.9);
     }
 
@@ -137,7 +137,8 @@ export class WorldScene extends Phaser.Scene {
 
     const kn = this.textures.get('knight').getSourceImage();
     this.knightShadow = this.add.ellipse(0, 0, 28, 10, 0x000000, 0.28).setDepth(-97);
-    this.knight = this.add.image(0, 0, 'knight').setOrigin(0.5, (kn.height - 4) / kn.height);
+    this.textures.get('knight').setFilter(Phaser.Textures.FilterMode.LINEAR);
+    this.knight = this.add.image(0, 0, 'knight').setOrigin(0.42, (kn.height - 3) / kn.height);
     this.swingG = this.add.graphics();
     this.nameLabel = this.label(g.data.balance.player.name, '#ffffff');
 
