@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/data';
 import { Game } from '../src/rules/game';
-import { generateWorld, isFree } from '../src/rules/world';
+import { buildWorld, isFree } from '../src/rules/world';
+import { MapError, parseTiledMap, regionAt } from '../src/rules/tiled';
+import valleyRaw from '../data/maps/valley.tmj?raw';
+import { tilesets } from '../src/data';
 import { findPath } from '../src/rules/path';
 import { gainChance, skillStep, tryGain } from '../src/rules/skills';
 import { chopChance, craftChance, hitChance, damageBonus } from '../src/rules/formulas';
@@ -30,6 +33,11 @@ function logs(g: Game): string[] {
     .map((e) => (e as { text: string }).text);
 }
 
+/** Оставить на карте одного монстра: при «случайности» 0 все из зоны стоят на одной клетке. */
+function alone(g: Game, m: { id: number }) {
+  for (const o of g.mobs) if (o.id !== m.id) Object.assign(o, { dead: true, respawn: 1e9 });
+}
+
 /** Свободная клетка ровно в d шагах от монстра. */
 function standNear(g: Game, m: { x: number; y: number }, d: number) {
   const mx = Math.round(m.x);
@@ -38,6 +46,12 @@ function standNear(g: Game, m: { x: number; y: number }, d: number) {
     for (let dx = -d; dx <= d; dx++)
       if (cheb(0, 0, dx, dy) === d && isFree(g.world, mx + dx, my + dy)) return g.teleport(mx + dx, my + dy);
   throw new Error('негде встать');
+}
+
+/** Ближайшее к старту дерево. */
+function nearestTree(g: Game) {
+  const [sx, sy] = gameData.map.start;
+  return [...g.world.trees].sort((a, b) => cheb(a.x, a.y, sx, sy) - cheb(b.x, b.y, sx, sy))[0];
 }
 
 function run(g: Game, seconds: number, step = 0.05) {
@@ -56,7 +70,7 @@ describe('таблицы data/*.json согласованы', () => {
   });
   it('добыча монстров и точки появления существуют', () => {
     const mobs = new Set(gameData.mobs.map((m) => m.id));
-    for (const s of gameData.world.spawns) expect(mobs.has(s.mob)).toBe(true);
+    for (const s of gameData.map.spawns) expect(mobs.has(s.mob)).toBe(true);
     for (const m of gameData.mobs) for (const id of Object.keys(m.loot)) expect(id === 'gold' || items.has(id)).toBe(true);
   });
   it('навыки боя и добычи есть в skills.json, добыча — в items.json', () => {
@@ -142,35 +156,130 @@ describe('цепочки крафта', () => {
   });
 });
 
-describe('карта', () => {
-  it('одинаковая при одном seed', () => {
-    const a = generateWorld(gameData.world, B, () => 0.5);
-    const b = generateWorld(gameData.world, B, () => 0.5);
-    expect(a.trees.map((t) => [t.x, t.y])).toEqual(b.trees.map((t) => [t.x, t.y]));
-    expect(a.trees.length).toBeGreaterThan(50);
+const M = gameData.map;
+const inArea = (a: { x: number[]; y: number[] }, x: number, y: number) => x >= a.x[0] && x <= a.x[1] && y >= a.y[0] && y <= a.y[1];
+
+describe('карта из Tiled', () => {
+  const w = buildWorld(M, gameData.world, B, () => 0.5);
+  it('долина 64×64, на ней лес, валуны, руда и травы', () => {
+    expect(M.size).toBe(64);
+    expect(w.trees.length).toBeGreaterThan(300);
+    expect(w.rocks.some((k) => k.ore)).toBe(true);
+    expect(w.rocks.some((k) => !k.ore)).toBe(true);
+    expect(w.cells.flat().some((c) => c.herb)).toBe(true);
   });
-  it('у дома свободно, дом и вода непроходимы', () => {
-    const w = generateWorld(gameData.world, B, () => 0.5);
-    const [x, y] = gameData.world.player_spawn;
-    expect(isFree(w, x, y)).toBe(true);
-    expect(isFree(w, 5, 7)).toBe(false); // дом
-    expect(w.cells[0].some((c) => c.ground === 'water')).toBe(true);
+  it('области из лора на месте, старт — в Первом Причале', () => {
+    const names = M.regions.map((r) => r.name);
+    for (const n of ['Первый Причал', 'Золотой лес', 'Каменистый склон', 'Травяной луг', 'Туманная топь'])
+      expect(names).toContain(n);
+    expect(regionAt(M, ...M.start)).toBe('Первый Причал');
+  });
+  it('руда лежит на Каменистом склоне, травы — на лугу и в топи', () => {
+    for (const k of w.rocks.filter((r) => r.ore)) expect(regionAt(M, k.x, k.y)).toBe('Каменистый склон');
+    const herbs = w.cells.flatMap((row, y) => row.map((c, x) => (c.herb ? regionAt(M, x, y) : null)).filter(Boolean));
+    expect(new Set(herbs)).toEqual(new Set(['Травяной луг', 'Туманная топь']));
+  });
+  it('старт свободен, дома и вода непроходимы, в воде ничего не стоит', () => {
+    expect(isFree(w, ...M.start)).toBe(true);
+    expect(M.houses.map((h) => h.name)).toContain('Ваш дом');
+    for (const h of M.houses) expect(isFree(w, h.area.x[0], h.area.y[0])).toBe(false);
     for (const row of w.cells) for (const c of row) if (c.ground === 'water') expect(c.obj).toBeNull();
+  });
+  it('от старта можно дойти до каждой зоны монстров и каждой области', () => {
+    const [sx, sy] = M.start;
+    for (const z of [...M.spawns, ...M.regions]) {
+      const path = findPath(w, sx, sy, (x, y) => inArea(z.area, x, y), z.area.x[0], z.area.y[0], 64 * 64);
+      expect(path, z.name).not.toBeNull();
+    }
+  });
+  it('в каждой зоне монстров хватает свободных клеток', () => {
+    for (const z of M.spawns) {
+      let free = 0;
+      for (let y = z.area.y[0]; y <= z.area.y[1]; y++) for (let x = z.area.x[0]; x <= z.area.x[1]; x++) if (isFree(w, x, y)) free++;
+      expect(free, z.name).toBeGreaterThan(z.count * 3);
+    }
+  });
+  it('мелочи внешнего вида одинаковые при одном seed', () => {
+    const b = buildWorld(M, gameData.world, B, () => 0.5);
+    expect(b.trees.map((t) => t.scale)).toEqual(w.trees.map((t) => t.scale));
+  });
+});
+
+describe('чтение файла Tiled', () => {
+  const raw = () => JSON.parse(valleyRaw);
+  it('правка тайла в файле меняет клетку в игре', () => {
+    const m = raw();
+    const ground = m.layers.find((l: { name: string }) => l.name === 'земля');
+    const [x, y] = M.start;
+    ground.data[y * 64 + x] = 4; // вода (тайл №3 набора + firstgid 1)
+    expect(parseTiledMap(m, tilesets).ground[y][x]).toBe('water');
+  });
+  it('координаты объектов переводятся в клетки', () => {
+    const m = raw();
+    const zones = m.layers.find((l: { name: string }) => l.name === 'дома и старт');
+    const start = zones.objects.find((o: { type: string }) => o.type === 'start');
+    start.x = 10 * 32 + 5;
+    start.y = 20 * 32 + 5;
+    expect(parseTiledMap(m, tilesets).start).toEqual([10, 20]);
+  });
+  it('класс объекта понимается и в старом поле class', () => {
+    const m = raw();
+    for (const l of m.layers) for (const o of l.objects ?? []) [o.class, o.type] = [o.type, undefined];
+    expect(parseTiledMap(m, tilesets).spawns.length).toBe(M.spawns.length);
+  });
+  it('понятные ошибки для дизайнера', () => {
+    const noStart = raw();
+    for (const l of noStart.layers) if (l.objects) l.objects = l.objects.filter((o: { type: string }) => o.type !== 'start');
+    expect(() => parseTiledMap(noStart, tilesets)).toThrow('нет точки старта');
+    expect(() => parseTiledMap(raw(), {})).toThrow('Не найден набор тайлов «valley.tsj»');
+    const zipped = raw();
+    zipped.layers[0].data = 'eJzt';
+    zipped.layers[0].encoding = 'base64';
+    expect(() => parseTiledMap(zipped, tilesets)).toThrow(MapError);
   });
 });
 
 describe('поиск пути', () => {
-  const w = generateWorld(gameData.world, B, () => 0.5);
+  const w = buildWorld(M, gameData.world, B, () => 0.5);
+  const bridge = w.cells.flatMap((row, y) => row.map((c, x) => [x, y, c.ground] as const)).find((c) => c[2] === 'bridge')!;
   it('доходит через мост на другой берег', () => {
-    const path = findPath(w, 6, 12, (x, y) => x === 25 && y === 12, 25, 12)!;
+    const [bx, by] = bridge;
+    const [sx, sy] = M.start;
+    // клетка за мостом на восточном берегу
+    let tx = bx + 1;
+    while (w.cells[by][tx].ground === 'bridge' || w.cells[by][tx].ground === 'water') tx++;
+    const path = findPath(w, sx, sy, (x, y) => x === tx && y === by, tx, by, 64 * 64)!;
     expect(path).not.toBeNull();
-    expect(path[path.length - 1]).toEqual([25, 12]);
+    expect(path.some(([x, y]) => w.cells[y][x].ground === 'bridge')).toBe(true);
     for (const [x, y] of path) expect(isFree(w, x, y)).toBe(true);
     for (let i = 1; i < path.length; i++) expect(cheb(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1])).toBe(1);
   });
   it('в воду пути нет', () => {
-    const wx = w.cells[5].findIndex((c) => c.ground === 'water');
-    expect(findPath(w, 6, 12, (x, y) => x === wx && y === 5, wx, 5)).toBeNull();
+    const [sx, sy] = M.start;
+    expect(findPath(w, sx, sy, (x, y) => x === 63 && y === 63, 63, 63)).toBeNull();
+  });
+});
+
+describe('области', () => {
+  it('при входе в новую область её имя появляется в журнале', () => {
+    const { g } = newGame(0);
+    g.update(0.05);
+    expect(logs(g)).toContain('Вы входите: Первый Причал.');
+    const r = M.regions.find((x) => x.name === 'Каменистый склон')!;
+    for (let y = r.area.y[0]; y <= r.area.y[1]; y++)
+      for (let x = r.area.x[0]; x <= r.area.x[1]; x++)
+        if (isFree(g.world, x, y) && regionAt(M, x, y) === r.name) {
+          g.teleport(x, y);
+          g.update(0.05);
+          expect(logs(g)).toContain('Вы входите: Каменистый склон.');
+          return;
+        }
+  });
+  it('клик по дому пишет его название', () => {
+    const { g } = newGame(0);
+    const h = M.houses.find((x) => x.name === 'Склад колонии')!;
+    g.walkTo(h.area.x[0], h.area.y[0]);
+    expect(logs(g)).toContain('Склад колонии. Внутрь пока нельзя.');
   });
 });
 
@@ -221,7 +330,7 @@ describe('старт', () => {
     expect(g.skills.lumber).toBe(10);
     expect(g.inv.potion_heal).toBe(1);
     expect(g.player.hp).toBe(B.player.hp);
-    expect(g.mobs.length).toBe(10);
+    expect(g.mobs.length).toBe(M.spawns.reduce((n, z) => n + z.count, 0));
     expect(g.usedSkills()).toEqual(['sword', 'lumber', 'carp', 'alch']);
   });
 });
@@ -229,7 +338,7 @@ describe('старт', () => {
 describe('рубка', () => {
   it('герой подходит к дереву, рубит до пня, дерево отрастает', () => {
     const { g, r } = newGame(0);
-    const tree = g.world.trees.find((t) => cheb(t.x, t.y, 6, 11) <= 6)!;
+    const tree = nearestTree(g);
     g.chop(tree.id);
     run(g, 20);
     expect(g.inv.logs).toBe(tree.max);
@@ -247,7 +356,7 @@ describe('рубка', () => {
   });
   it('неудачный взмах не даёт бревна', () => {
     const { g } = newGame(0.99);
-    const tree = g.world.trees.find((t) => cheb(t.x, t.y, 6, 11) <= 6)!;
+    const tree = nearestTree(g);
     g.chop(tree.id);
     run(g, 10);
     expect(g.inv.logs).toBe(0);
@@ -274,6 +383,7 @@ describe('бой', () => {
   it('огненный слизень замечает героя и кусает', () => {
     const { g, r } = newGame(0);
     const m = g.mobs.find((x) => x.def.id === 'fire_slime')!;
+    alone(g, m);
     standNear(g, m, 2);
     r.value = 0.5; // кусает (0.5 < 0.55), щита нет
     run(g, 3);
@@ -285,12 +395,13 @@ describe('бой', () => {
     const { g, r } = newGame(0);
     g.inv.logs = 7;
     const m = g.mobs.find((x) => x.def.id === 'fire_slime')!;
+    alone(g, m);
     standNear(g, m, 1);
     g.player.hp = 1;
     r.value = 0.5;
     run(g, 3);
     expect(g.player.hp).toBe(g.player.maxHp);
-    expect([g.player.x, g.player.y]).toEqual(gameData.world.player_spawn);
+    expect([g.player.x, g.player.y]).toEqual(M.start);
     expect(g.inv.logs).toBe(3);
     expect(logs(g).some((t) => t.includes('Половина брёвен потеряна.'))).toBe(true);
   });
@@ -298,6 +409,7 @@ describe('бой', () => {
     const { g, r } = newGame(0);
     g.equip.shield = 'wooden_shield';
     const m = g.mobs.find((x) => x.def.id === 'fire_slime')!;
+    alone(g, m);
     standNear(g, m, 1);
     r.value = 0.1; // попал, но 0.1 < 0.2 — блок
     run(g, 1);
@@ -360,15 +472,17 @@ describe('ремесло', () => {
 describe('ходьба', () => {
   it('клик по дому — сообщение, по свободной клетке — идём', () => {
     const { g } = newGame(0);
-    expect(g.walkTo(5, 7)).toBe(false);
+    const home = M.houses.find((h) => h.name === 'Ваш дом')!;
+    expect(g.walkTo(home.area.x[0], home.area.y[0])).toBe(false);
     expect(logs(g)).toContain('Ваш дом. Внутрь пока нельзя.');
-    expect(g.walkTo(10, 12)).toBe(true);
+    const [sx, sy] = M.start;
+    expect(g.walkTo(sx + 2, sy + 1)).toBe(true);
     run(g, 5);
-    expect([g.player.x, g.player.y]).toEqual([10, 12]);
+    expect([g.player.x, g.player.y]).toEqual([sx + 2, sy + 1]);
   });
   it('Esc прерывает действие', () => {
     const { g } = newGame(0);
-    g.walkTo(12, 20);
+    g.walkTo(M.start[0] + 2, M.start[1] + 1);
     g.cancel();
     expect(g.player.path).toEqual([]);
     expect(g.target).toBeNull();

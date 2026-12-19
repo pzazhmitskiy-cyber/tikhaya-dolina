@@ -91,8 +91,7 @@ export class WorldScene extends Phaser.Scene {
     const g = this.game_;
     const w = g.world;
 
-    const ground = makeGround(this, w);
-    this.add.image(ground.x, ground.y, ground.key).setOrigin(0, 0).setDepth(-100);
+    for (const piece of makeGround(this, w)) this.add.image(piece.x, piece.y, piece.key).setOrigin(0, 0).setDepth(-100);
     for (let y = 0; y < w.size; y++)
       for (let x = 0; x < w.size; x++) if (w.cells[y][x].ground === 'water') this.water.push([x, y]);
     this.waves = this.add.graphics().setDepth(-99);
@@ -108,20 +107,23 @@ export class WorldScene extends Phaser.Scene {
       this.trees.push({ tree: t, img, full, stump });
     }
     const rock = makeRock(this);
+    const ore = makeRock(this, true);
     for (const k of w.rocks) {
       const [sx, sy] = iso(k.x, k.y);
       this.add.ellipse(sx, sy + 2, 32, 12, 0x000000, 0.22).setDepth(-97);
-      this.add.image(sx, sy, rock.key).setOrigin(rock.ox, rock.oy).setDepth(k.x + k.y);
+      const a = k.ore ? ore : rock;
+      this.add.image(sx, sy, a.key).setOrigin(a.ox, a.oy).setDepth(k.x + k.y);
     }
 
-    // Дом: спрайт на 3×3 клетки, привязан к углу участка как в прототипе.
-    const h = g.data.world.house;
-    const [bx, by] = iso(h.x[1] + 0.5, h.y[1] + 0.5);
+    // Дома: спрайт на 3×3 клетки, привязан к нижнему углу участка как в прототипе.
     const house = this.textures.get('house').getSourceImage();
-    this.add
-      .image(Math.round(bx - house.width / 2 - 6), Math.round(by - house.height + 14), 'house')
-      .setOrigin(0, 0)
-      .setDepth(h.x[1] + h.y[1] + 1.9);
+    for (const { area: h } of g.data.map.houses) {
+      const [bx, by] = iso(h.x[1] + 0.5, h.y[1] + 0.5);
+      this.add
+        .image(Math.round(bx - house.width / 2 - 6), Math.round(by - house.height + 14), 'house')
+        .setOrigin(0, 0)
+        .setDepth(h.x[1] + h.y[1] + 1.9);
+    }
 
     for (const m of g.mobs) {
       const look = makeSlimeFor(this, m);

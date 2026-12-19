@@ -105,12 +105,22 @@ describe('сохранение переживает смену таблиц и �
     expect(g.equip).toEqual({ weapon: gameData.balance.player.weapon, shield: null });
   });
 
+  it('сохранение со старой карты 32×32 — герой у дома, остальное на месте', () => {
+    const s = makeSave(played()) as unknown as Record<string, unknown>;
+    delete s.map;
+    const g = newGame();
+    const r = applySave(g, s);
+    expect([g.player.x, g.player.y]).toEqual(gameData.map.start);
+    expect(r.ok && r.notes).toContain('карта поменялась, герой у дома');
+  });
+
   it('место вне карты или в препятствии — герой у дома', () => {
-    const [sx, sy] = gameData.world.player_spawn;
+    const [sx, sy] = gameData.map.start;
+    const home = gameData.map.houses[0].area;
     for (const [x, y] of [
       [500, 500],
       [-1, 3],
-      [gameData.world.house.x[0], gameData.world.house.y[0]],
+      [home.x[0], home.y[0]],
     ]) {
       const s = makeSave(played());
       s.player.x = x;

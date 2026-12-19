@@ -1,8 +1,8 @@
 import type { WorldDef, Balance } from './types';
-import { cheb, randInt, seeded, type Rng } from './random';
+import { randInt, seeded, type Rng } from './random';
 
-/** Тип клетки: трава, вода, тропа, мост. */
-export type Ground = 'grass' | 'water' | 'path' | 'bridge';
+import type { MapDef, Ground } from './tiled';
+export type { Ground } from './tiled';
 
 export interface Tree {
   kind: 'tree';
@@ -23,16 +23,25 @@ export interface Rock {
   kind: 'rock';
   x: number;
   y: number;
+  /** Рудная жила (добыча появится вместе с горным делом). */
+  ore: boolean;
+}
+
+export interface House {
+  kind: 'house';
+  name: string;
 }
 
 export interface Cell {
   ground: Ground;
   /** Что стоит на клетке и мешает пройти. */
-  obj: Tree | Rock | 'house' | null;
+  obj: Tree | Rock | House | null;
   /** Оттенок травы/тропы 0..1 — только для отрисовки. */
   shade: number;
   /** Цветы на траве (номер цвета) — только для отрисовки. */
   flower: number | null;
+  /** Травы на клетке (сбор появится позже). Не мешают пройти. */
+  herb: boolean;
 }
 
 export interface World {
@@ -42,76 +51,40 @@ export interface World {
   rocks: Rock[];
 }
 
-const FLOWER_CHANCE = 0.08;
-
 /**
- * Собирает долину. Раскладка (река, дороги, деревья) зависит только от seed,
- * поэтому у всех игроков одна и та же карта. Пока это временная карта из прототипа;
- * на этапе 1 её заменит карта из Tiled.
+ * Собирает долину из карты Tiled. Раскладку целиком задаёт карта;
+ * seed влияет только на мелочи внешнего вида (оттенок травы, цвет цветов, размер крон),
+ * поэтому у всех игроков картинка одинаковая.
  */
-export function generateWorld(def: WorldDef, balance: Balance, rng: Rng): World {
+export function buildWorld(map: MapDef, def: WorldDef, balance: Balance, rng: Rng): World {
   const R = seeded(def.seed);
-  const N = def.size;
+  const N = map.size;
   const cells: Cell[][] = [];
   for (let y = 0; y < N; y++) {
     cells[y] = [];
-    for (let x = 0; x < N; x++) {
-      const shade = R();
-      const flower = R() < FLOWER_CHANCE ? Math.floor(R() * 4) : null;
-      cells[y][x] = { ground: 'grass', obj: null, shade, flower };
-    }
+    for (let x = 0; x < N; x++) cells[y][x] = { ground: map.ground[y][x], obj: null, shade: R(), flower: null, herb: false };
   }
-  // Река с изгибами.
-  for (let y = 0; y < N; y++) {
-    const rx = 20 + Math.round(1.6 * Math.sin(y / 3.2));
-    cells[y][rx].ground = 'water';
-    cells[y][rx + 1].ground = 'water';
+  for (const h of map.houses) {
+    const obj: House = { kind: 'house', name: h.name };
+    for (let y = h.area.y[0]; y <= h.area.y[1]; y++) for (let x = h.area.x[0]; x <= h.area.x[1]; x++) cells[y][x].obj = obj;
   }
-  // Тропы и мост.
-  for (let y = 8; y <= 12; y++) cells[y][7].ground = 'path';
-  for (let x = 5; x < N - 1; x++) {
-    const c = cells[12][x];
-    c.ground = c.ground === 'water' ? 'bridge' : 'path';
-  }
-  for (let y = 12; y < N - 1; y++) {
-    const c = cells[y][12];
-    if (c.ground !== 'water') c.ground = 'path';
-  }
-  // Дом.
-  for (let y = def.house.y[0]; y <= def.house.y[1]; y++)
-    for (let x = def.house.x[0]; x <= def.house.x[1]; x++) cells[y][x].obj = 'house';
-
-  const inB = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N;
   const trees: Tree[] = [];
   const rocks: Rock[] = [];
-  const [spX, spY] = def.player_spawn;
-  const T = def.trees;
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      const c = cells[y][x];
-      if (c.ground !== 'grass' || c.obj) continue;
-      let nearPath = false;
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) {
-          const q = inB(x + dx, y + dy) && cells[y + dy][x + dx];
-          if (q && (q.ground === 'path' || q.ground === 'bridge' || q.obj === 'house')) nearPath = true;
-        }
-      if (cheb(x, y, spX, spY) < T.clear_radius || nearPath) continue;
-      const edge = x <= 1 || y <= 1 || x >= N - 2 || y >= N - 2;
-      const r = R();
-      if (edge ? r < T.edge_chance : r < T.inner_chance) {
-        const max = randInt(rng, balance.lumber.tree_logs[0], balance.lumber.tree_logs[1]);
-        const look = Math.floor(R() * 4);
-        const scale = 0.85 + R() * 0.3;
-        const t: Tree = { kind: 'tree', id: trees.length, x, y, logs: max, max, regrow: 0, look, scale };
-        c.obj = t;
-        trees.push(t);
-      } else if (!edge && r < T.inner_chance + T.rock_chance) {
-        const k: Rock = { kind: 'rock', x, y };
-        c.obj = k;
-        rocks.push(k);
-      }
-    }
+  for (const t of map.things) {
+    const c = cells[t.y][t.x];
+    if (c.obj) continue; // дом важнее
+    if (t.kind === 'tree') {
+      const max = randInt(rng, balance.lumber.tree_logs[0], balance.lumber.tree_logs[1]);
+      const tree: Tree = { kind: 'tree', id: trees.length, x: t.x, y: t.y, logs: max, max, regrow: 0, look: t.look % 4, scale: 0.85 + R() * 0.3 };
+      c.obj = tree;
+      trees.push(tree);
+    } else if (t.kind === 'rock' || t.kind === 'ore') {
+      const k: Rock = { kind: 'rock', x: t.x, y: t.y, ore: t.kind === 'ore' };
+      c.obj = k;
+      rocks.push(k);
+    } else if (t.kind === 'herb') c.herb = true;
+    else c.flower = Math.floor(R() * 4);
+  }
   return { size: N, cells, trees, rocks };
 }
 

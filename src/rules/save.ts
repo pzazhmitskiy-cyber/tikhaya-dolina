@@ -20,6 +20,8 @@ export interface SaveV1 {
   /** Когда сохранено (мс с 1970). Для отладки и будущего «последний вход». */
   savedAt: number;
   player: { x: number; y: number; hp: number };
+  /** Размер карты, на которой стоял герой. Другая карта — место не переносим. Нет поля — старая карта 32×32. */
+  map?: number;
   skills: Record<string, number>;
   inv: Record<string, number>;
   gold: number;
@@ -41,6 +43,7 @@ export function makeSave(g: Game, now = Date.now()): SaveData {
     v: 1,
     savedAt: now,
     player: { x: Math.round(p.x), y: Math.round(p.y), hp: p.hp },
+    map: g.world.size,
     skills: { ...g.skills },
     inv: Object.fromEntries(Object.entries(g.inv).filter(([, n]) => n > 0)),
     gold: g.gold,
@@ -124,7 +127,9 @@ export function applySave(g: Game, raw: unknown): LoadResult {
   if (isObj(s.player)) {
     const x = num(s.player.x);
     const y = num(s.player.y);
-    if (x !== null && y !== null && isFree(g.world, Math.round(x), Math.round(y))) {
+    const sameMap = s.map === g.world.size;
+    if (!sameMap) notes.push('карта поменялась, герой у дома');
+    else if (x !== null && y !== null && isFree(g.world, Math.round(x), Math.round(y))) {
       p.x = Math.round(x);
       p.y = Math.round(y);
     } else notes.push('место недоступно, герой у дома');
