@@ -51,4 +51,5 @@ a young colonist settler, simple game character, burgundy hood, teal scarf, shor
 
 ## Готовые спрайты в игре
 Деревья уже в новом стиле: `art/sprites/tree_red.png`, `tree_purple.png`, `tree_teal.png`, `tree_ochre.png` (120 px в высоту, в игре) и запасное `tree_burgundy.png`.
-`art/sprites/knight.png` (70 px), `art/sprites/house.png` (на 3×3 тайла) и старые листья `leaves_*.png` — пока в пиксельном стиле, заменим по мере готовности нового арта.
+Герой — `art/sprites/colonist.png` (72 px, вырезан из `art/source/colonist.png`). Дом — `art/sprites/townhall.png` (192 px в ширину, на 3×3 тайла, вырезан из `art/source/townhall.png`).
+Старые `knight.png`, `house.png` и листья `leaves_*.png` в пиксельном стиле в игре больше не используются.
